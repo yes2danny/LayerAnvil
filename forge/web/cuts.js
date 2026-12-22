@@ -186,7 +186,7 @@ function setupCuts() {
       if (!exporting) return show(result);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(result);
-      link.download = "OpenForge-" + request.mode + "-" + request.axis + ".zip";
+      link.download = "LayerAnvil-" + request.mode + "-" + request.axis + ".zip";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       message("cutStatus");

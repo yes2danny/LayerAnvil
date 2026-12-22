@@ -47,7 +47,7 @@ def plate(parts, file, *, colors=None):
         )
     if colors:
         object_id = str(len(parts) + 1)
-        parent = add(res, "object", id=object_id, type="model", name="OpenForge")
+        parent = add(res, "object", id=object_id, type="model", name="LayerAnvil")
         components = add(parent, "components")
         for index in range(1, len(parts) + 1):
             add(components, "component", objectid=str(index))

@@ -54,7 +54,7 @@ class Project:
             or not {"seed", "level", "gap"} <= data.keys()
             or data.keys() - cls.__dataclass_fields__.keys()
         ):
-            raise ValueError("Choose an OpenForge project JSON file.")
+            raise ValueError("Choose a LayerAnvil project JSON file.")
         return cls(**data)
 
     def maze(self):

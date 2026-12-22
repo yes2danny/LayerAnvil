@@ -21,6 +21,7 @@ from .workshop import produce
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = {
     "/": "home.html",
+    "/anvil.svg": "anvil.svg",
     "/orbit": "index.html",
     "/generate": "generate.html",
     "/generate.js": "generate.js",
@@ -139,8 +140,9 @@ class Handler(BaseHTTPRequestHandler):
         if route not in ASSETS:
             return self.send_error(404)
         name = ASSETS[route]
-        if name.endswith(".png"):
-            return self.respond((ROOT / "forge/web" / name).read_bytes(), "image/png")
+        if name.endswith((".png", ".svg")):
+            mime = "image/svg+xml" if name.endswith(".svg") else "image/png"
+            return self.respond((ROOT / "forge/web" / name).read_bytes(), mime)
         mime = {"js": "text/javascript", "css": "text/css", "html": "text/html"}[
             name.split(".")[-1]
         ]
@@ -186,8 +188,11 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.url = f"http://127.0.0.1:{server.server_port}"
-        print("OpenForge at", server.url, "- Ctrl+C to stop", flush=True)
-        if not os.environ.get("OPENFORGE_NO_BROWSER"):
+        print("LayerAnvil at", server.url, "- Ctrl+C to stop", flush=True)
+        if not (
+            os.environ.get("LAYERANVIL_NO_BROWSER")
+            or os.environ.get("OPENFORGE_NO_BROWSER")
+        ):
             webbrowser.open(server.url)
         try:
             server.serve_forever()

@@ -74,8 +74,34 @@ header {
   font-weight: 680;
   letter-spacing: -0.8px;
 }
-.brand svg {
-  color: #ff9655;
+.brand img {
+  height: auto;
+}
+.repo {
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.repo:hover {
+  text-decoration: underline;
+}
+header .repo {
+  font-size: 14px;
+  padding: 8px;
+}
+footer .repo {
+  color: var(--teal);
+  margin-left: auto;
+  padding: 4px 8px;
+}
+@media (max-width: 480px) {
+  header .repo {
+    padding: 6px 3px;
+    font-size: 12px;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
 }
 .context {
   font-size: 14px;
@@ -646,6 +672,9 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
+  body:not(.gallery) header .repo {
+    display: none;
+  }
   main {
     display: block;
   }
@@ -669,7 +698,7 @@ dialog p {
     font-size: 18px;
     gap: 4px;
   }
-  .brand svg {
+  .brand img {
     width: 29px;
   }
   .summary {

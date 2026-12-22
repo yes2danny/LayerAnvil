@@ -205,7 +205,7 @@ def cut_project(data, endpoint):
         kit.writestr("checks.json", json.dumps(report, indent=2))
         kit.writestr(
             "PRINT.txt",
-            "OpenForge · Cut solid in millimetres\n"
+            "LayerAnvil · Cut solid in millimetres\n"
             f"Plane measured {report['distance']} mm from minimum {axis.upper()}.\n"
             + (
                 "A is the low side and B is the high side. Join the matching faces after printing.\n"

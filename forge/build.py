@@ -43,7 +43,7 @@ def guide(d, label):
             )
         return "\n".join(lines)
 
-    return f"""OPENFORGE   /   {label}   /   SPOILERS
+    return f"""LAYERANVIL   /   {label}   /   SPOILERS
 Hold the base fixed. Look DOWN onto the decorated top. Move the LID.
 Count base ticks counterclockwise from the wide groove (tick 0).
 Gap = distance from top of base flange to bottom of lid, approximately.

@@ -341,7 +341,7 @@ function controls() {
   const k = project.kind,
     p = settings();
   $("name").textContent = names[k];
-  document.title = "OpenForge · " + names[k];
+  document.title = "LayerAnvil · " + names[k];
   $("hint").textContent = tips[k];
   if (k === "keychain") {
     control(panel, "Name or message", p, "text", "text");
@@ -653,7 +653,7 @@ function download(blob, suffix) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download =
-    "OpenForge-" +
+    "LayerAnvil-" +
     project.kind +
     "-" +
     (built ? model.report.code : "draft") +

@@ -20,7 +20,7 @@ Keep parts from the same kit together. The two plates use matching pin geometry.
 
 1. Keep it empty for the first few cycles. Check that both pins are intact. Clear any strings from the channels. Keep the core upright.
 2. Flip the lid so the circular design is on top. Line up the wide grooves as before. Insert both pins and lower until the first stop. The lid will still sit high.
-3. Follow **ASSEMBLE AND LOCK** in the matching SPOILER.txt, or open SPOILER.html in a browser for a printable map. To replay the steps, open design.orbit.json in OpenForge and select Guide then Assemble. Hold the foot still. Each tick is 18°, each vertical level is 9 mm. Measure the visible gap between the flange and the bottom of the lid. A folded strip of paper marked every 9 mm makes a useful gauge.
+3. Follow **ASSEMBLE AND LOCK** in the matching SPOILER.txt, or open SPOILER.html in a browser for a printable map. To replay the steps, open design.orbit.json in LayerAnvil and select Guide then Assemble. Hold the foot still. Each tick is 18°, each vertical level is 9 mm. Measure the visible gap between the flange and the bottom of the lid. A folded strip of paper marked every 9 mm makes a useful gauge.
 4. In the home position both marks align, the gap is roughly 0.6 mm and pulling straight up meets a stop. Use **OPEN** in the same file to check the return route. For a blind solve, have someone else assemble it first.
 
 If it sticks, release pressure and back up a fraction. Check the tilt and both pins. Never force a turn. This is a puzzle with sliding parts, not secure storage. Keep valuables out until you have tested reliable reopening.

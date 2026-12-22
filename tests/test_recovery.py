@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
-from forge.recovery import recovery
+from forge.recovery import _folder, recovery
 from forge.studio import render_request
 
 
@@ -16,7 +16,7 @@ class TestRecovery(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name) / "recovery"
-        env = patch.dict(os.environ, OPENFORGE_RECOVERY_DIR=str(self.folder))
+        env = patch.dict(os.environ, LAYERANVIL_RECOVERY_DIR=str(self.folder))
         env.start()
         self.addCleanup(env.stop)
         self.session = str(uuid4())
@@ -37,6 +37,24 @@ class TestRecovery(unittest.TestCase):
             "save", slot=slot, session=session or self.session, project=project
         )
         self.assertEqual(result, {})
+
+    def test_existing_draft_location_and_legacy_configuration(self):
+        root = self.folder.parent
+        with patch.dict(
+            os.environ,
+            {"LOCALAPPDATA": str(root), "XDG_STATE_HOME": str(root)},
+            clear=True,
+        ):
+            self.assertEqual(_folder(), root / "LayerAnvil" / "Recovery")
+            prior = root / "OpenForge" / "Recovery"
+            prior.mkdir(parents=True)
+            self.assertEqual(_folder(), prior)
+            self.save("product", self.design)
+            self.assertEqual(self.call("open", slot="product"), self.design)
+            os.environ["OPENFORGE_RECOVERY_DIR"] = str(self.folder)
+            self.assertEqual(_folder(), self.folder)
+            os.environ["LAYERANVIL_RECOVERY_DIR"] = str(root / "custom")
+            self.assertEqual(_folder(), root / "custom")
 
     def test_list_and_open_every_tool(self):
         self.assertEqual(self.call("list"), [])

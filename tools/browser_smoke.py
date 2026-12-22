@@ -20,7 +20,7 @@ def studio():
     # the portable app test (the child inherits this environment variable).
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch.dict(os.environ, OPENFORGE_RECOVERY_DIR=folder),
+        patch.dict(os.environ, LAYERANVIL_RECOVERY_DIR=folder),
         _studio() as url,
     ):
         yield url
@@ -33,13 +33,13 @@ def _studio():
         with tempfile.TemporaryDirectory() as root:
             with ZipFile(sys.argv[1]) as bundle:
                 bundle.extractall(root)
-            exe = Path(root) / "OpenForge" / "OpenForge.exe"
+            exe = Path(root) / "LayerAnvil" / "LayerAnvil.exe"
             with subprocess.Popen(
                 [str(exe)],
                 cwd=root,
                 env={
                     **os.environ,
-                    "OPENFORGE_NO_BROWSER": "1",
+                    "LAYERANVIL_NO_BROWSER": "1",
                     "PATH": os.environ["SystemRoot"] + "\\System32",
                 },
                 stdout=subprocess.PIPE,
@@ -48,7 +48,7 @@ def _studio():
             ) as process:
                 try:
                     line = process.stdout.readline()
-                    if not line.startswith("OpenForge at "):
+                    if not line.startswith("LayerAnvil at "):
                         raise RuntimeError("Portable app failed to start")
                     yield line.split()[2]
                 finally:
@@ -250,6 +250,11 @@ def generator(page, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(url)
+    assert (
+        page.locator("header .repo").get_attribute("href")
+        == "https://github.com/yes2danny/LayerAnvil"
+    )
+    assert page.locator("header .brand img").evaluate("el => el.naturalWidth > 0")
     page.fill("#prompt", '72mm Sprout keychain with a 6 mm hole "SAM"')
     page.click("#launch button.primary")
 

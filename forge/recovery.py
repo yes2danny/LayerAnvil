@@ -25,14 +25,22 @@ _lock = Lock()
 
 
 def _folder():
-    override = os.environ.get("OPENFORGE_RECOVERY_DIR")
+    override = os.environ.get("LAYERANVIL_RECOVERY_DIR") or os.environ.get(
+        "OPENFORGE_RECOVERY_DIR"
+    )
     if override:
         return Path(override)
     if os.name == "nt":
         state = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local"
     else:
         state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
-    return Path(state) / "OpenForge" / "Recovery"
+    # Existing installations can run side by side. Keep one draft history
+    # without copying, moving or replacing any of the user's previous drafts.
+    current = Path(state) / "LayerAnvil" / "Recovery"
+    legacy = Path(state) / "OpenForge" / "Recovery"
+    if not current.exists() and legacy.is_dir():
+        return legacy
+    return current
 
 
 def _json(value):

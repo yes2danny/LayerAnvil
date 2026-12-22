@@ -29,7 +29,7 @@ def recipe(project):
         or project.get("version") != 1
         or not isinstance(project.get("settings"), dict)
     ):
-        raise ValueError("Choose an OpenForge design file.")
+        raise ValueError("Choose a LayerAnvil design file.")
     return json.dumps(project, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -207,12 +207,12 @@ def produce(project, endpoint="/preview"):
         "keychain": "Print flat with the text facing up. Try a filament swap above the base for raised letters. Fit-check the ring before use.",
         "relief": "Print with the flat back on the bed. Fine details depend on the image sampling grid and nozzle width.",
     }[kind]
-    guide = f"""OpenForge / {title} / {report["code"]}
+    guide = f"""LayerAnvil / {title} / {report["code"]}
 
 The main STL and {title}.3mf contain the same single solid in millimetres. Choose one for a single filament.\nNo printer settings are included.
 {guidance}
 
-Open design.forge.json in OpenForge to edit this model.
+Open design.forge.json in LayerAnvil to edit this model.
 The project includes any sampled artwork or imported STL. Check it before sharing.
 A closed mesh is a digital check. Physical fit, durability and print quality still require testing.
 """

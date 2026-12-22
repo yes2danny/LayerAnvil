@@ -57,4 +57,4 @@ def card(project, maze):
     {svg}
     <p>To lock, align the marks and lower to the first stop (green circle). To open, start at the orange square and lift clear after the last turn.</p>
     <main>{table(maze.path[::-1], "Lock ↓")}{table(maze.path, "Open ↑")}</main>
-    <p>OpenForge by yes2danny · github.com/yes2danny/OpenForge · CC BY-NC-SA 4.0</p></html>"""
+    <p>LayerAnvil by yes2danny · github.com/yes2danny/LayerAnvil · CC BY-NC-SA 4.0</p></html>"""

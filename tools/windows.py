@@ -21,7 +21,7 @@ def bundle():
             "-m",
             "PyInstaller",
             "--name",
-            "OpenForge",
+            "LayerAnvil",
             "--onedir",
             "--noupx",
             "--console",
@@ -50,7 +50,7 @@ def bundle():
         subprocess.run(
             [*args, str(ROOT / "tools" / "portable_entry.py")], cwd=ROOT, check=True
         )
-        output = Path(temp) / "OpenForge"
+        output = Path(temp) / "LayerAnvil"
         for file in ("LICENSE", "README.md"):
             shutil.copyfile(ROOT / file, output / file)
         shutil.copytree(ROOT / "LICENSES", output / "LICENSES")
@@ -76,12 +76,12 @@ def bundle():
                     file.parent.mkdir(exist_ok=True, parents=True)
                     shutil.copyfile(dist.locate_file(f), file)
         (output / "START.txt").write_text(
-            "Extract the entire folder and run OpenForge.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
+            "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
             encoding="utf8",
         )
         print(
             shutil.make_archive(
-                str(target / "OpenForge-Windows-x64"), "zip", temp, "OpenForge"
+                str(target / "LayerAnvil-Windows-x64"), "zip", temp, "LayerAnvil"
             )
         )
 

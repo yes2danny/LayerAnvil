@@ -71,7 +71,7 @@ def bambu(p, report, files):
                 config[key] = [str(limit) if float(v) > limit else v for v in values]
     config["filament_colour"][: len(unique)] = unique
     config["filament_multi_colour"] = config["filament_colour"]
-    name = "OpenForge " + p["product"]
+    name = "LayerAnvil " + p["product"]
     main = ET.Element(
         "model",
         unit="millimeter",

@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>OpenForge · Design studio</title>
-    <link rel="icon" href="data:," />
+    <title>LayerAnvil · Design studio</title>
+    <link rel="icon" type="image/svg+xml" href="/anvil.svg" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="makers.css" />
     <link rel="stylesheet" href="cuts.css" />
@@ -13,21 +13,17 @@
   <body class="maker">
     <header>
       <a class="brand" href="/"
-        ><svg
-          width="36"
-          height="36"
-          viewBox="0 0 40 40"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="3.6"
-        >
-          <path
-            d="M20 37 5 28V12L20 3l15 9v16l-9 5V16l-6-3-6 3v7l6 3v-7"
-          /></svg
-        >OpenForge</a
+        ><img src="/anvil.svg" alt="" width="36" height="36" />LayerAnvil</a
       >
       <a class="context" href="/">All tools</a>
       <div class="row actions">
+        <a
+          class="repo"
+          href="https://github.com/yes2danny/LayerAnvil"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub ↗</a
+        >
         <button id="save">Save<span>project</span></button
         ><button class="primary" id="export" disabled>
           Export<span>model</span> ↓
@@ -80,13 +76,21 @@
           hidden
         /><input id="stl" type="file" accept=".stl" hidden />
         <div id="hint" class="note"></div>
-        <button id="openCuts" class="wide" disabled>Split or flatten base</button>
+        <button id="openCuts" class="wide" disabled>
+          Split or flatten base
+        </button>
         <div id="error" role="alert" hidden></div>
       </aside>
     </main>
     <footer>
       <span id="checks" aria-live="polite">Building the preview…</span
-      ><span>OPENFORGE &nbsp; 0.8.0 &nbsp; / &nbsp; 08A</span>
+      ><a
+        class="repo"
+        href="https://github.com/yes2danny/LayerAnvil"
+        target="_blank"
+        rel="noopener noreferrer"
+        >GitHub ↗</a
+      ><span>LAYERANVIL &nbsp; 0.8.1 &nbsp; / &nbsp; 08B</span>
     </footer>
     <dialog id="download">
       <div class="row heading">

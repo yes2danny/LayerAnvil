@@ -1,21 +1,23 @@
-# OpenForge
+# LayerAnvil
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.8.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.8.0/OpenForge-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/OpenForge/releases/tag/v0.8.0) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
+[Download LayerAnvil 0.8.1 for Windows x64](https://github.com/yes2danny/LayerAnvil/releases/download/v0.8.1/LayerAnvil-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.8.1) · [Example print kits](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.4.0)
 
-Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
+Extract the full Windows ZIP and run **LayerAnvil.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
-**New in 0.8.0** — [Recolor one detail](#precision-color), check small features, [split models or flatten a base](#split-or-flatten-base), and [recover recent edits](#local-recovery). When upgrading, copy your existing `library` folder beside the new executable to keep your designs, previews and printer profiles.
+**OpenForge is now LayerAnvil.** Your existing `.forge.json` and `.orbit.json` projects still open. The **GitHub** link in the app opens [the public repository](https://github.com/yes2danny/LayerAnvil).
 
-![A layered Sprout keychain in the OpenForge generator](docs/generator.png)
+**In the studio** — [Recolor one detail](#precision-color), check small features, [split models or flatten a base](#split-or-flatten-base), and [recover recent edits](#local-recovery). When upgrading, copy your existing `library` folder beside the new executable to keep your designs, previews and printer profiles.
+
+![A layered Sprout keychain in the LayerAnvil generator](docs/generator.png)
 
 ## Make a collection
 
 1. Try **65 mm Sprout keychain with a 5 mm hole**. Change the product to **Magnet** or **Figure** to reuse the source. The **All 8 products** button builds a ZIP with separate folders and a list of checks or skipped items in `collection.json`.
 2. Drop in a PNG, JPG, WebP, closed STL or saved shape or creature project. For best results, use flat colors and a clear silhouette on transparent or even backgrounds. The longest sampled image dimension is 256 pixels. **Source & detail** controls background removal, smoothing and color reduction. For 3D inputs, change the view angle or tilt, or select **Edit shapes** to move individual parts.
 3. Choose **Add to library** and give the source a name such as **Rocket**. Now try **Rocket 8x2 mm magnet** or **55 mm Rocket keychain "ALEX"**. The parser matches local names, products, dimensions, colors by count and quoted labels. New subjects need an image or model. The built-in names are Sprout, Pebble, Echo and Star.
-4. Use **Save project** to preserve a specific product and its settings. **Print kit** includes the project, STL, 3MF, measurements and print notes. See [the Sprout collection](https://github.com/yes2danny/OpenForge/releases/download/v0.4.0/Sprout-Collection.zip) for a complete example.
+4. Use **Save project** to preserve a specific product and its settings. **Print kit** includes the project, STL, 3MF, measurements and print notes. See [the Sprout collection](https://github.com/yes2danny/LayerAnvil/releases/download/v0.4.0/Sprout-Collection.zip) for a complete example.
 
 **Sizing.** For flat products the requested size is the long side of the artwork before the rim, tabs and label. Read final dimensions below the preview. For figures the size controls height. Images produce a rounded silhouette with a relief face and inferred back. Use an actual model to preserve details on all sides. Fine features can disappear during tracing or slicing.
 
@@ -42,9 +44,9 @@ Under **Source & detail**, flat inlays support these optional controls.
 
 **Bambu Studio projects.** The **AMS project** button uses a local PLA profile for the selected color count. To set one up, save a trusted four-filament project for a 256 × 256 mm bed with the origin at the front left. Open the 3MF as a ZIP and copy its `Metadata/project_settings.config` file to `library/ams-profile.json`. Check the settings first. The project embeds the profile including custom G-code and updates the display colors. This profile covers up to four unique colors including the backing.
 
-For **five colors on the X2D**, save a separate five-PLA Studio project with two 0.4 mm nozzles and the same bed size. Copy its checked settings file to `library/ams-profile-5.json`. OpenForge assigns project colors 1–4 to the main nozzle and 5 to the auxiliary nozzle. Load the first four in the AMS and the fifth on the external feed for the other nozzle. Verify your physical routing and match each spool in Studio. An unused slot never needs to be loaded for the design.
+For **five colors on the X2D**, save a separate five-PLA Studio project with two 0.4 mm nozzles and the same bed size. Copy its checked settings file to `library/ams-profile-5.json`. LayerAnvil assigns project colors 1–4 to the main nozzle and 5 to the auxiliary nozzle. Load the first four in the AMS and the fifth on the external feed for the other nozzle. Verify your physical routing and match each spool in Studio. An unused slot never needs to be loaded for the design.
 
-Open the resulting file as a project, check printer, plate, purge volumes and material, map spools, and slice in Studio. OpenForge does not send jobs or read your AMS. The portable download includes no printer profile or personal library.
+Open the resulting file as a project, check printer, plate, purge volumes and material, map spools, and slice in Studio. LayerAnvil does not send jobs or read your AMS. The portable download includes no printer profile or personal library.
 
 **Numbered collections.** For thumbnail browsing, add a `library/catalog.json` beside your local sources. The name in each entry must match the file stem before `.forge.json`. The following entry registers a local design named Sun.
 
@@ -71,7 +73,7 @@ Vector edits follow the artwork when resized. Retracing an image or model can ch
 
 Choose **Split or flatten base** in the generator or a design tool with a closed model. Cut it in two or shave off the low side to create a flat base. Choose X, Y or Z and move the plane in millimetres. **Cut view** shows the seam. **Bed view** shows how the parts will sit.
 
-The ZIP contains one or two geometry-only STLs, the measurements and print notes. Each STL is centered separately with the cut face down. Arrange the parts in your slicer. OpenForge checks for disconnected pieces, closed meshes and flat contact, but support and fit still need a test print. The source model stays intact.
+The ZIP contains one or two geometry-only STLs, the measurements and print notes. Each STL is centered separately with the cut face down. Arrange the parts in your slicer. LayerAnvil checks for disconnected pieces, closed meshes and flat contact, but support and fit still need a test print. The source model stays intact.
 
 ![Two halves of Sprout with the cut highlighted](docs/cuts.png)
 
@@ -79,7 +81,7 @@ The ZIP contains one or two geometry-only STLs, the measurements and print notes
 
 After a successful edit or Orbit rebuild, the studio saves a recovery copy on this computer. Unapplied color edits have a separate draft after a short pause. Canceling the editor discards that session’s draft. Select **Recover recent work** on the home page to resume or discard the latest copy per tool. Two generations are kept so damage to the latest file can fall back to the previous one.
 
-Recovery files contain project data, including imported artwork and meshes. Windows stores them under `%LOCALAPPDATA%\OpenForge\Recovery`. Other systems use `$XDG_STATE_HOME/OpenForge/Recovery` or `~/.local/state/OpenForge/Recovery`. Set `OPENFORGE_RECOVERY_DIR` to choose another local folder. Keep using **Save project** for permanent copies and separate versions.
+Recovery files contain project data, including imported artwork and meshes. Windows stores them under `%LOCALAPPDATA%\LayerAnvil\Recovery`. Other systems use `$XDG_STATE_HOME/LayerAnvil/Recovery` or `~/.local/state/LayerAnvil/Recovery`. Set `LAYERANVIL_RECOVERY_DIR` to choose another local folder. Upgrades continue to use the existing OpenForge recovery folder when present. The older `OPENFORGE_RECOVERY_DIR` and `OPENFORGE_NO_BROWSER` settings still work. Keep using **Save project** for permanent copies and separate versions.
 
 ## Start a project
 
@@ -114,7 +116,7 @@ The play controls follow the maze graph. The generated CAD undergoes separate ge
 
 ## Print the first box
 
-[Download the complete print kit](https://github.com/yes2danny/OpenForge/releases/download/v0.2.0/Orbit-Classic-847291.zip) or use the [sample files](examples/Orbit). Start with [the print guide](docs/PRINT.md).
+[Download the complete print kit](https://github.com/yes2danny/LayerAnvil/releases/download/v0.2.0/Orbit-Classic-847291.zip) or use the [sample files](examples/Orbit). Start with [the print guide](docs/PRINT.md).
 
 | Plate | Contents | X2D PLA estimate |
 | --- | --- | --- |
@@ -129,7 +131,7 @@ The alternate 54 mm Solar example uses Mini, seed 847291, OF initials and 0.35 m
 
 ## Run from source
 
-On Windows, extract the full repository, install Python 3.12 (including the Python launcher) or uv, and double-click **OpenForge.cmd**. The first start needs internet access to install dependencies. A local browser window opens. Close the terminal to stop the server.
+On Windows, extract the full repository, install Python 3.12 (including the Python launcher) or uv, and double-click **LayerAnvil.cmd**. The first start needs internet access to install dependencies. A local browser window opens. Close the terminal to stop the server.
 
 For other platforms or manual installation, use Python 3.12 from the repository root.
 
@@ -142,7 +144,7 @@ python -m pip install -r requirements.txt
 python -m forge.studio
 ```
 
-The studio serves only on loopback. It caches up to four Orbit builds and three other designs in memory during the session. Save before closing. Set OPENFORGE_NO_BROWSER=1 to launch without opening a tab.
+The studio serves only on loopback. It caches up to four Orbit builds and three other designs in memory during the session. Save before closing. Set LAYERANVIL_NO_BROWSER=1 to launch without opening a tab.
 
 For a scriptable build, run the generator directly.
 
@@ -164,7 +166,7 @@ A hand-drawn path overrides the move target for its level count. The generator c
 
 ## Development
 
-The core tests need only requirements.txt. To exercise a complete browser session, install Playwright in a separate test environment with the project dependencies and Chrome available. Run `python -m tools.browser_smoke`. To build the portable package, run `python tools/windows.py` in a clean Windows x64 Python 3.12 environment with requirements.txt and PyInstaller 6.22.3. Test the extracted build with `python -m tools.browser_smoke output/OpenForge-Windows-x64.zip` from the test environment.
+The core tests need only requirements.txt. To exercise a complete browser session, install Playwright in a separate test environment with the project dependencies and Chrome available. Run `python -m tools.browser_smoke`. To build the portable package, run `python tools/windows.py` in a clean Windows x64 Python 3.12 environment with requirements.txt and PyInstaller 6.22.3. Test the extracted build with `python -m tools.browser_smoke output/LayerAnvil-Windows-x64.zip` from the test environment.
 
 ## Orbit mechanism and validation
 

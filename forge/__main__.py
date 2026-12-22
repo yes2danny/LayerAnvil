@@ -11,7 +11,7 @@ from .workshop import produce
 
 
 def main():
-    p = argparse.ArgumentParser(description="OpenForge • local design studio")
+    p = argparse.ArgumentParser(description="LayerAnvil • local design studio")
     p.add_argument("--seed", type=int, default=847291)
     p.add_argument("--level", choices=LEVELS, default="classic")
     p.add_argument(
