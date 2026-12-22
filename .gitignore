@@ -7,3 +7,5 @@ output/
 *.gcode
 *.gcode.3mf
 node_modules/
+
+library/

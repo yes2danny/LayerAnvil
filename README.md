@@ -1,12 +1,34 @@
 # OpenForge
 
-Design printable objects locally in a browser. Build with solid shapes, personalize a keychain, turn art into a relief, sculpt a collectible from editable parts or generate a mechanical puzzle. No account, cloud processing or model download is required.
+Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.3.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.3.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.3.0)
+[Download OpenForge 0.4.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.4.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
 
 Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
-![The OpenForge gallery with five design tools and an STL import option](docs/gallery.png)
+![A layered Sprout keychain in the OpenForge generator](docs/generator.png)
+
+## Make a collection
+
+1. Try **65 mm Sprout keychain with a 5 mm hole**. Change the product to **Magnet** or **Figure** to reuse the source. The **All 8 products** button builds a ZIP with separate folders and a list of checks or skipped items in `collection.json`.
+2. Drop in a PNG, JPG, WebP, closed STL or saved shape or creature project. For best results, use flat colors and a clear silhouette on transparent or even backgrounds. The longest sampled image dimension is 256 pixels. **Source & detail** controls background removal, smoothing and color reduction. For 3D inputs, change the view angle or tilt, or select **Edit shapes** to move individual parts.
+3. Choose **Add to library** and give the source a name such as **Rocket**. Now try **Rocket 8x2 mm magnet** or **55 mm Rocket keychain "ALEX"**. The parser matches local names, products, dimensions, colors by count and quoted labels. New subjects need an image or model. The built-in names are Sprout, Pebble, Echo and Star.
+4. Use **Save project** to preserve a specific product and its settings. **Print kit** includes the project, STL, 3MF, measurements and print notes. See [the Sprout collection](https://github.com/yes2danny/OpenForge/releases/download/v0.4.0/Sprout-Collection.zip) for a complete example.
+
+**Sizing.** For flat products the requested size is the long side of the artwork before the rim, tabs and label. Read final dimensions below the preview. For figures the size controls height. Images produce a rounded silhouette with a relief face and inferred back. Use an actual model to preserve details on all sides. Fine features can disappear during tracing or slicing.
+
+| Product | Geometry and printing |
+| --- | --- |
+| Keychain and necklace | One adjustable reinforced loop or two chain tabs. Size the holes to your rings. |
+| Magnet and badge | A recessed pocket with 0.35 mm diameter and 0.2 mm depth clearance, or a plain back for a pin. Check bridging and fit. |
+| Stamp and clay cutter | Mirrored contact face or stepped perimeter wall with a wide press flange. |
+| Standee and figure | An upright relief on a foot or a volumetric model. Check base contact, balance and supports. |
+
+**Color printing.** Flat keychains, necklaces, magnets and badges have a backing plus nested layers of colored detail. Open `layered.3mf` as an assembly or import the files under `colors/` together as parts of one object, keeping the original coordinates. Assign the filaments in your slicer. For manual changes, use the regular one-piece model and follow the height table in `PRINT.txt`. Its layer numbers assume 0.20 mm including the first layer. Other products show preview colors only.
+
+**Your library.** Sources stay under `library/` beside the executable or in the source checkout. Copy that folder when upgrading. You can also drop saved shape and creature projects into it as `Your Name.forge.json`. To pick the first design, put its name on one line in `library/first.txt`. Keep private designs out of shared archives. The folder is ignored by Git.
+
+![The gallery with the generator and original design tools](docs/gallery.png)
 
 ## Start a project
 

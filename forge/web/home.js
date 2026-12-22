@@ -10,7 +10,11 @@ file.onchange = async () => {
       location.href = "/orbit";
       return;
     }
-    if (!["creature", "keychain", "builder", "relief"].includes(data.kind))
+    if (
+      !["product", "creature", "keychain", "builder", "relief"].includes(
+        data.kind,
+      )
+    )
       throw Error("Choose a .forge.json or .orbit.json file.");
     // Transfer the file to the editor without putting its contents in the URL.
 
@@ -18,10 +22,35 @@ file.onchange = async () => {
     const cache = await caches.open("openforge-import");
     await cache.put("/temporary/" + token, new Response(JSON.stringify(data)));
 
-    location.href = "/make#" + data.kind + "/" + token;
+    location.href =
+      data.kind === "product"
+        ? "/generate#" + token
+        : "/make#" + data.kind + "/" + token;
   } catch (e) {
     document.getElementById("message").textContent = e.message;
   } finally {
     file.value = "";
   }
 };
+
+const prompt = document.getElementById("prompt");
+document.querySelectorAll(".suggestions button").forEach(
+  (el) =>
+    (el.onclick = () => {
+      prompt.value = el.textContent;
+      document.getElementById("launch").requestSubmit();
+    }),
+);
+fetch("/library", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: "{}",
+})
+  .then((r) => r.json())
+  .then(({ names }) => {
+    const name = names[0];
+    prompt.placeholder = "65 mm " + name + " keychain with a 5 mm hole";
+    document.getElementById("first").textContent = name + " keychain";
+    document.getElementById("second").textContent =
+      (names.find((n) => n !== name) || "Pebble") + " figure";
+  });

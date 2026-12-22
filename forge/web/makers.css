@@ -268,3 +268,64 @@
 .maker .lock input {
   margin: 0 0 0 auto;
 }
+
+#launch {
+  background: #e2efec;
+  padding: 20px 22px 13px;
+  margin: 0 0 24px;
+  border-radius: 17px;
+}
+.prompt,
+.suggestions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.prompt button,
+.prompt input {
+  height: 49px;
+}
+.suggestions {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  color: var(--teal);
+  gap: 3px 14px;
+}
+.suggestions button,
+.suggestions a {
+  color: inherit;
+  background: none;
+  border: none;
+  font-size: 14px;
+  padding: 0;
+  min-height: 30px;
+  text-decoration: none;
+  font-weight: 500;
+}
+.suggestions a {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.suggestions button:hover,
+.suggestions a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 680px) {
+  .suggestions a {
+    margin: 0;
+  }
+  #launch {
+    padding: 12px;
+  }
+  .prompt input {
+    font-size: 14px;
+  }
+}

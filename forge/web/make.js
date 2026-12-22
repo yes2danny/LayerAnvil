@@ -563,6 +563,8 @@ async function request(path, input) {
   return response;
 }
 function update() {
+  $("products").hidden = !["builder", "creature"].includes(project.kind);
+  $("products").disabled = true;
   revision++;
   built = false;
   buttons();
@@ -600,6 +602,7 @@ async function render() {
     if (rev !== revision) return;
     model = data;
     $("save").disabled = false;
+    $("products").disabled = false;
     model.base = settings().thickness;
     const r = data.report;
     $("checks").textContent = r.issue
@@ -745,6 +748,16 @@ $("stl").onchange = async () => {
     $("stl").value = "";
   }
 };
+let returning;
+$("products").onclick = async () => {
+  const id = crypto.randomUUID();
+  const data = returning
+    ? { ...returning, settings: { ...returning.settings, source: project } }
+    : project;
+  const cache = await caches.open("openforge-import");
+  await cache.put("/temporary/" + id, new Response(JSON.stringify(data)));
+  location.href = "/generate#" + id;
+};
 async function start() {
   if (token) {
     const cache = await caches.open("openforge-import");
@@ -752,6 +765,11 @@ async function start() {
     if (!file) throw Error("Reopen your saved project from All tools.");
     project = await file.json();
     await cache.delete("/temporary/" + token);
+    if (project.kind === "product") {
+      returning = project;
+      project = returning.settings.source;
+      $("products").textContent = "Back to generator ↗";
+    }
     await request("/preview", project);
     history.replaceState(null, "", "/make#" + project.kind);
   } else {

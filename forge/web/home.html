@@ -38,7 +38,27 @@
     <div class="library">
       <div class="eyebrow">WORKSPACE &nbsp; / &nbsp; 01</div>
       <h1>What will you make?</h1>
-      <p>Choose a starting point. Everything runs on this computer.</p>
+      <p>
+        Generate a print from a name, a drawing or a model. Everything runs on
+        this computer.
+      </p>
+      <form id="launch" action="/generate">
+        <div class="prompt">
+          <input
+            id="prompt"
+            name="request"
+            maxlength="160"
+            aria-label="Describe a print"
+            placeholder="65 mm Sprout keychain with a 5 mm hole"
+          /><button class="primary">Generate &#8599;</button>
+        </div>
+        <div class="suggestions">
+          <b>Try</b> <button type="button" id="first">Sprout keychain</button>
+          <button type="button" id="second">Pebble figure</button
+          ><button type="button">Star magnet</button
+          ><a href="/generate?upload=1">Use an image, STL or project &#8599;</a>
+        </div>
+      </form>
       <div class="gallery-grid">
         <a href="/make#keychain"
           ><img src="keychain.png" alt="Rounded tag with raised lettering" />
@@ -103,7 +123,7 @@
     </div>
     <footer>
       <span>Local studio &nbsp; · &nbsp; No cloud processing</span
-      ><span>OPENFORGE &nbsp; 0.3.0 &nbsp; / &nbsp; 03A</span>
+      ><span>OPENFORGE &nbsp; 0.4.0 &nbsp; / &nbsp; 04A</span>
     </footer>
   </body>
 </html>

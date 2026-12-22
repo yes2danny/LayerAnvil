@@ -1,0 +1,247 @@
+.brand,
+.back {
+  text-decoration: none;
+  color: inherit;
+}
+.generator main {
+  grid-template-columns: minmax(0, 1fr) 364px;
+  min-height: calc(100dvh - 110px);
+}
+.generator #viewport {
+  height: calc(100dvh - 110px);
+  min-height: 560px;
+  position: sticky;
+  top: 0;
+  padding-top: 24px;
+}
+#request {
+  width: min(660px, 93%);
+  padding: 6px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid #bccfc8;
+  box-shadow: 0 5px 20px #3254500d;
+}
+#request input {
+  border-color: transparent;
+  background: transparent;
+}
+#request button,
+#request input {
+  height: 42px;
+}
+.help,
+#summary {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 12px;
+  text-align: center;
+}
+.generator aside {
+  padding: 18px 23px 22px;
+  min-width: 0;
+}
+.back {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+}
+.generator h1 {
+  font-size: 26px;
+  letter-spacing: -0.035em;
+  margin: 6px 0 14px;
+}
+#summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+  margin: 18px 10px 25px;
+  font: 500 14px var(--mono);
+}
+#title {
+  color: var(--ink);
+  font:
+    bold 15px "Segoe UI",
+    sans-serif;
+}
+#health {
+  color: var(--teal);
+}
+#source {
+  background: #f4f8f7;
+  min-width: 0;
+  font-weight: 600;
+}
+#links {
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+#store {
+  margin-bottom: 12px;
+}
+#store input {
+  min-width: 0;
+}
+#resin {
+  padding: 1px;
+}
+#types,
+.twins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 9px;
+}
+#types {
+  margin-top: 8px;
+}
+#types button {
+  justify-content: flex-start;
+  min-height: 35px;
+  padding: 7px 11px;
+  font-size: 14px;
+}
+#types button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #bccbc9;
+}
+#types button[aria-pressed="true"]::before {
+  background: var(--teal);
+}
+.twins label {
+  margin: 10px 0 0;
+}
+.generator label input,
+.generator label select {
+  display: block;
+  margin-top: 4px;
+}
+.generator input[type="checkbox"] {
+  min-height: 15px;
+  width: 16px;
+  margin: 0;
+}
+#paintSection {
+  margin: 17px 0;
+}
+#bands {
+  display: flex;
+  gap: 6px;
+}
+#bands label {
+  margin: 4px 0;
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  font: 12px var(--mono);
+}
+#bands input {
+  padding: 1px 2px;
+  border: 1px solid var(--line);
+  margin: 0 0 3px;
+  cursor: pointer;
+  min-height: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.generator p {
+  margin: 6px 0 11px;
+  line-height: 1.4;
+}
+#paintSection p,
+#intro,
+#batch {
+  font-size: 12px;
+}
+#tuning {
+  margin: 14px 0 12px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+#tuning summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--teal);
+  font-size: 14px;
+}
+#guidance {
+  min-height: 36px;
+}
+#collection {
+  background: #e5f3f0;
+  color: #086261;
+  margin-top: 8px;
+}
+#error {
+  margin: 8px 0;
+  font-size: 14px;
+}
+#progress {
+  position: absolute;
+  inset: 15% auto auto 50%;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: #253b3cef;
+  color: white;
+  padding: 11px 16px;
+  max-width: 92%;
+  width: max-content;
+  text-align: center;
+  pointer-events: none;
+  font-size: 14px;
+}
+.generator.drop #viewport {
+  outline: 3px dashed var(--teal);
+  outline-offset: -8px;
+}
+@media (max-width: 900px) {
+  .generator main {
+    grid-template-columns: 1fr;
+  }
+  .generator #viewport {
+    position: relative;
+    height: 64dvh;
+    min-height: 440px;
+    padding-top: 14px;
+  }
+  .generator #stage {
+    min-height: 160px;
+  }
+  .generator .context {
+    display: none;
+  }
+  .generator aside {
+    border-left: none;
+  }
+  .help {
+    font-size: 12px;
+  }
+  #summary {
+    margin: 12px;
+    font-size: 12px;
+  }
+  #request input {
+    font-size: 14px;
+  }
+  .generator header {
+    padding: 0 12px;
+  }
+  .generator .brand {
+    font-size: 17px;
+    gap: 3px;
+  }
+  .generator .brand svg {
+    width: 24px;
+  }
+  .generator .actions {
+    gap: 2px;
+  }
+  .generator .actions button {
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+}

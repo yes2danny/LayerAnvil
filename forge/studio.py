@@ -14,6 +14,7 @@ from threading import Lock
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .build import build_project
+from .catalog import library, remember
 from .project import Project
 from .workshop import produce
 
@@ -21,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = {
     "/": "home.html",
     "/orbit": "index.html",
+    "/generate": "generate.html",
+    "/generate.js": "generate.js",
+    "/generate.css": "generate.css",
     "/make": "make.html",
     "/make.js": "make.js",
     "/home.js": "home.js",
@@ -38,6 +42,9 @@ ASSETS = {
 
 build_lock = Lock()
 NEW = {
+    "/remember": "application/json",
+    "/library": "application/json",
+    "/collection": "application/zip",
     "/inspect": "application/json",
     "/preview": "application/json",
     "/stl": "model/stl",
@@ -71,8 +78,12 @@ def compile_project(project):
 
 
 def render_request(data, endpoint="/build"):
+    if endpoint == "/library":
+        return json.dumps(library(data)).encode()
     if endpoint in NEW:
         with build_lock:
+            if endpoint == "/remember":
+                return json.dumps(remember(data)).encode()
             return produce(data, endpoint)
     project = Project.load(data)
     with build_lock:
@@ -102,9 +113,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
-        if self.path not in ASSETS:
+        route = self.path.partition("?")[0]
+        if route not in ASSETS:
             return self.send_error(404)
-        name = ASSETS[self.path]
+        name = ASSETS[route]
         if name.endswith(".png"):
             return self.respond((ROOT / "forge/web" / name).read_bytes(), "image/png")
         mime = {"js": "text/javascript", "css": "text/css", "html": "text/html"}[
@@ -127,6 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(400)
             result = render_request(json.loads(self.rfile.read(length)), self.path)
         except (
+            AttributeError,
             ValueError,
             TypeError,
             KeyError,

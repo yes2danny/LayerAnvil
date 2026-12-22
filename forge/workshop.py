@@ -15,9 +15,10 @@ import trimesh
 from .figures import creature
 from .flat import height_map, keychain
 from .plate import plate
+from .products import PRODUCTS, product
 from .shapes import assemble, decode_stl
 
-KINDS = ("keychain", "relief", "creature", "builder")
+KINDS = ("product", "keychain", "relief", "creature", "builder")
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -49,7 +50,10 @@ def generate(key):
     p = data["settings"]
     kind = data["kind"]
     shapes = None
-    if kind == "creature":
+    if kind == "product":
+        assembly = product(p)
+        shapes = getattr(assembly, "items", None)
+    elif kind == "creature":
         shapes, height = creature(p)
         original = assemble(shapes).solid
         bounds = original.bounding_box()
@@ -97,6 +101,8 @@ def generate(key):
         "watertight": bool(readback.is_watertight),
         "issue": issue,
     }
+    if kind == "product":
+        report.update(product=p["product"], steps=assembly.steps)
     if kind == "keychain":
         report["hole_mm"] = p["hole"]
     # Manifold returns contiguous runs of faces for each original solid.
@@ -122,6 +128,8 @@ def produce(project, endpoint="/preview"):
     if endpoint == "/inspect":
         return json.dumps(decode_stl(project["data"], inspect=True)).encode()
     key = recipe(project)
+    if endpoint == "/collection":
+        return collection(project)
     preview, report, stl = generate(key)
     if endpoint == "/preview":
         return preview
@@ -132,19 +140,20 @@ def produce(project, endpoint="/preview"):
     kind = project["kind"]
     mesh = trimesh.load_mesh(io.BytesIO(stl), file_type="stl")
     platefile = io.BytesIO()
-    plate({kind: mesh}, platefile)
+    title = report.get("product", kind)
+    plate({title: mesh}, platefile)
     if endpoint == "/plate":
         return platefile.getvalue()
     guidance = {
+        "product": product_guide(report),
         "creature": "Print upright on the plinth. Check under the chin, ears and paws. Use tree supports where needed.",
         "builder": "Check the build surface and overhangs. Select orientation and supports in your slicer. Holes may need clearance adjustment.",
         "keychain": "Print flat with the text facing up. Try a filament swap above the base for raised letters. Fit-check the ring before use.",
         "relief": "Print with the flat back on the bed. Fine details depend on the image sampling grid and nozzle width.",
     }[kind]
-    guide = f"""OpenForge / {kind} / {report["code"]}
+    guide = f"""OpenForge / {title} / {report["code"]}
 
-The STL and 3MF represent the same geometry in millimetres. Use one of them.
-The 3MF contains one solid with no printer settings. Colors are preview only.
+The main STL and {title}.3mf contain the same single solid in millimetres. Choose one for a single filament.\nNo printer settings are included.
 {guidance}
 
 Open design.forge.json in OpenForge to edit this model.
@@ -154,13 +163,92 @@ A closed mesh is a digital check. Physical fit, durability and print quality sti
     stream = io.BytesIO()
     with ZipFile(stream, "w", ZIP_DEFLATED) as bundle:
         for name, body in [
-            (kind + ".stl", stl),
-            (kind + ".3mf", platefile.getvalue()),
+            (title + ".stl", stl),
+            (title + ".3mf", platefile.getvalue()),
             ("design.forge.json", key),
             ("checks.json", json.dumps(report, indent=2)),
             ("PRINT.txt", guide),
         ]:
             bundle.writestr(name, body)
+        if report.get("steps"):
+            for name, blob in layer_files(project["settings"]).items():
+                bundle.writestr(name, blob)
         for path in ("LICENSE", "LICENSES/CC-BY-NC-SA-4.0.txt"):
             bundle.write(ROOT / path, path)
     return stream.getvalue()
+
+
+def product_guide(report):
+    if "product" not in report:
+        return ""
+    note = {
+        "figure": "Print upright. Check the base contact and add supports for overhangs. Colors are for preview.",
+        "standee": "Print upright on the foot with supports for the lower edges and any floating details. Colors are for preview.",
+        "cutter": "Print wide flange down. Use for crafts such as modeling clay.",
+        "stamp": "Print flat back down. The stamping face is already mirrored.",
+        "keychain": "Print flat back down. Test the split ring and check the joint.",
+        "necklace": "Print flat back down. Test both holes before fitting jump rings.",
+        "magnet": "Pocket faces the bed. Check bridging and test fit the magnet before securing it.",
+        "badge": "Print flat back down. Attach your own pin or adhesive to the back.",
+    }[report["product"]]
+    if report["steps"]:
+        note += "\n\nFor multicolor, open layered.3mf as one assembly. If your slicer merges parts,\nload all colors/*.stl together as parts of one object instead.\nKeep their relative positions and assign each part its filament.\nAlternatively load just the main model. Change filament BEFORE printing each new band.\nHeights below are boundaries above the bed. Layer numbers assume 0.20 mm throughout, including layer 1.\n"
+        for n, s in enumerate(report["steps"], 1):
+            z = s["from_mm"]
+            index = round(z * 5) + 1
+            layer = (
+                f"layer {index}"
+                if abs(z * 5 - round(z * 5)) < 0.0001
+                else "align layers in slicer"
+            )
+            note += f"\n{n:02d}  {s['color']}  {z:.2f} to {s['to_mm']:.2f} mm   {layer}"
+    return note
+
+
+def layer_files(settings):
+    model = product(settings)
+    origin = np.array(model.solid.bounding_box()).reshape(2, 3).mean(0)
+    origin[2] = 0
+    result = {}
+    components = {}
+    for i, (solid, step) in enumerate(zip(model.layers, model.steps, strict=True), 1):
+        raw = solid.translate(tuple(-origin)).to_mesh()
+        mesh = trimesh.Trimesh(raw.vert_properties[:, :3], raw.tri_verts, process=False)
+        blob = mesh.export(file_type="stl")
+        check = trimesh.load_mesh(io.BytesIO(blob), file_type="stl")
+        if not check.is_volume or not np.isclose(
+            check.volume, solid.volume(), atol=0.01, rtol=1e-5
+        ):
+            raise ValueError(
+                f"Color band {i} needs simpler contours. Increase smoothing or reduce colors."
+            )
+        name = f"{i:02d}-{step['color'][1:]}"
+        result[f"colors/{name}.stl"] = blob
+        components[name] = check
+    out = io.BytesIO()
+    plate(components, out, colors=[s["color"] for s in model.steps])
+    result["layered.3mf"] = out.getvalue()
+    return result
+
+
+def collection(project):
+    if project["kind"] != "product":
+        raise ValueError("Select a source first.")
+    out = io.BytesIO()
+    summary = {}
+    with ZipFile(out, "w", ZIP_DEFLATED) as bundle:
+        for name in PRODUCTS:
+            settings = {**project["settings"], "product": name}
+            try:
+                payload = produce({**project, "settings": settings}, "/bundle")
+            except (ValueError, RuntimeError) as exc:
+                summary[name] = {"skipped": str(exc)}
+                continue
+            with ZipFile(io.BytesIO(payload)) as child:
+                summary[name] = json.loads(child.read("checks.json"))
+                for item in child.namelist():
+                    bundle.writestr(name + "/" + item, child.read(item))
+        if all("skipped" in entry for entry in summary.values()):
+            raise ValueError(next(iter(summary.values()))["skipped"])
+        bundle.writestr("collection.json", json.dumps(summary, indent=2))
+    return out.getvalue()

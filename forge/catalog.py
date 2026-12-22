@@ -1,0 +1,119 @@
+"""Local drop-in library. Each file contains the same design the studio can open."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+from .figures import creature
+from .products import defaults
+from .shapes import assemble, shape
+from .tracing import raster
+
+LIBRARY = (
+    Path(sys.executable).parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parents[1]
+) / "library"
+
+
+def presets():
+    for name, ears, face, accessory, coat in [
+        ("Sprout", "round", "bright", "sprout", "#40aa8f"),
+        ("Pebble", "flop", "resting", "tuft", "#9968cc"),
+        ("Echo", "leaf", "curious", "horn", "#629fd6"),
+    ]:
+        items, _ = creature(
+            {
+                "height": 65,
+                "ears": ears,
+                "face": face,
+                "accessory": accessory,
+                "color": coat,
+            }
+        )
+        yield name, {"kind": "builder", "version": 1, "settings": {"items": items}}
+    items = [
+        shape("Star", "star", [50, 50, 6], [0, 0, 25], "#ffa733", (90, 0, 0)),
+        shape("Center", "cylinder", [16, 16, 3], [0, -3, 24], "#fff3bc", (90, 0, 0)),
+    ]
+    yield "Star", {"kind": "builder", "version": 1, "settings": {"items": items}}
+
+
+def library(request):
+    stock = dict(presets())
+    custom = {}
+    if LIBRARY.is_dir():
+        for file in sorted(LIBRARY.glob("*.forge.json")):
+            label = file.name[:-11]
+            if (
+                label
+                and label not in stock
+                and file.is_file()
+                and not file.is_symlink()
+                and file.stat().st_size <= 11500000
+            ):
+                custom[label] = file
+    name = request.get("name")
+    if name is None:
+        names = [*custom, *stock]
+        favorite = LIBRARY / "first.txt"
+        if (
+            favorite.is_file()
+            and not favorite.is_symlink()
+            and favorite.stat().st_size < 200
+        ):
+            first = favorite.read_text(encoding="utf-8-sig", errors="ignore").strip()
+            if first in names:
+                names.remove(first)
+                names.insert(0, first)
+        return {"names": names, "defaults": defaults(None)}
+    if name in stock:
+        return stock[name]
+    if name not in custom:
+        raise ValueError("Unknown library model.")
+    try:
+        project = json.loads(custom[name].read_text(encoding="utf-8-sig"))
+        if project.get("kind") == "art":
+            raster(project)
+            return project
+        if (
+            project.get("kind") in ("creature", "builder")
+            and project.get("version") == 1
+        ):
+            return project
+    except (ValueError, OSError, AttributeError):
+        pass
+    raise ValueError("Choose a saved figure or shape project for the library.")
+
+
+def remember(request):
+    """Write a user-named source beside the studio, never overwrite an existing file."""
+    name = request["name"].strip()
+    if not re.fullmatch(r"[\w][\w -]{0,39}", name) or re.fullmatch(
+        r"(?i:CON|AUX|PRN|NUL|COM[0-9]|LPT[0-9])", name
+    ):
+        raise ValueError(
+            "Use up to 40 letters, numbers, spaces, underscores or hyphens."
+        )
+    if name.casefold() in {n.casefold() for n in library({})["names"]}:
+        raise ValueError("That name already exists. Choose a different name.")
+    src = request["source"]
+    if src.get("kind") == "art":
+        raster(src)
+    elif src.get("kind") == "builder" and src.get("version") == 1:
+        assemble(src["settings"]["items"])
+    else:
+        raise ValueError("Choose an image or model.")
+    text = json.dumps(src, allow_nan=False, separators=(",", ":"), ensure_ascii=False)
+    if len(text.encode()) > 11500000:
+        raise ValueError("Source exceeds 11.5 MB.")
+    try:
+        LIBRARY.mkdir(exist_ok=True)
+        with (LIBRARY / (name + ".forge.json")).open("x", encoding="utf8") as file:
+            file.write(text)
+    except OSError as exc:
+        raise ValueError(
+            "Could not add to the library. Check the name and folder permissions."
+        ) from exc
+    return {"name": name}

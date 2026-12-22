@@ -233,6 +233,110 @@ def workshop(page, url):
     )
 
 
+def generator(page, url):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(url)
+    page.fill("#prompt", '72mm Sprout keychain with a 6 mm hole "SAM"')
+    page.click("#launch button.primary")
+
+    def done():
+        page.wait_for_selector("#bundle:enabled", timeout=10000)
+        assert "Closed solid" in page.inner_text("#health")
+
+    done()
+    assert page.input_value("#size") == "72" and page.input_value("#hole") == "6"
+    assert page.input_value("#label") == "SAM"
+    page.click("#edit")
+    page.wait_for_selector("#products:enabled")
+    page.click("#products")
+    done()
+    assert page.input_value("#label") == "SAM"
+    with page.expect_download() as save:
+        page.click("#save")
+    with page.expect_download() as pack:
+        page.click("#bundle")
+    with ZipFile(pack.value.path()) as z:
+        assert not z.testzip()
+        assert "layered.3mf" in z.namelist()
+        assert json.loads(z.read("design.forge.json")) == json.loads(
+            save.value.path().read_bytes()
+        )
+        stl = z.read("keychain.stl")
+    page.goto(url)
+    page.set_input_files(
+        "#file",
+        {
+            "name": "my.forge.json",
+            "mimeType": "application/json",
+            "buffer": save.value.path().read_bytes(),
+        },
+    )
+    done()
+    assert page.input_value("#source") == "Sprout"
+    page.click("[data-kind=magnet]")
+    done()
+    assert page.is_visible("#magnet")
+    page.set_input_files(
+        "#file", {"name": "remix.stl", "mimeType": "model/stl", "buffer": stl}
+    )
+    page.locator("#title", has_text="remix").wait_for()
+    done()
+    page.fill("#label", "")
+    done()
+    # An arbitrary PNG created locally, with real transparency and a dark feature.
+    image = page.evaluate("""async () => {
+        const canvas=document.createElement("canvas")
+        canvas.width=canvas.height=96
+        const g=canvas.getContext("2d")
+        g.fillStyle="#ff8632"
+        g.fillRect(12,10,72,76)
+        g.fillStyle="#172320"
+        g.fillRect(30,29,14,21)
+        return canvas.toDataURL().split(",")[1]
+    }""")
+    import base64
+
+    page.set_input_files(
+        "#file",
+        {
+            "name": "icon.png",
+            "mimeType": "image/png",
+            "buffer": base64.b64decode(image),
+        },
+    )
+    page.locator("#title", has_text="icon").wait_for()
+    done()
+    page.click("[data-kind=figure]")
+    done()
+    assert page.is_visible("#puff")
+    page.click("[data-kind=badge]")
+    done()
+    with page.expect_download() as collection:
+        page.click("#collection")
+    with ZipFile(collection.value.path()) as z:
+        index = json.loads(z.read("collection.json"))
+        assert len(index) == 8 and not any("skipped" in r for r in index.values()), (
+            index
+        )
+    if len(sys.argv) == 2:
+        # Only the disposable portable installation is written to.
+        page.click("#remember")
+        page.fill("#nickname", "My Drawing")
+        page.click("#store button")
+        page.locator("#title", has_text="My Drawing").wait_for()
+        page.goto(url + "/generate?request=My+Drawing+stamp")
+        done()
+        assert page.input_value("#source") == "My Drawing"
+        assert "Stamp" in page.inner_text("#title")
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert not errors, errors
+    print(
+        "Passed generator prompt, shape editing, reload, color kit, drawing, STL, collection and mobile checks."
+    )
+
+
 if __name__ == "__main__":
     with studio() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -245,4 +349,5 @@ if __name__ == "__main__":
             url,
         )
         workshop(browser.new_page(viewport={"width": 1360, "height": 860}), url)
+        generator(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         browser.close()

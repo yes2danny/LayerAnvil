@@ -165,7 +165,10 @@ export class Viewer {
     this.zoom = 1;
     if (this.model?.model) {
       const kind = this.model.report.kind;
-      const flat = ["keychain", "relief"].includes(kind);
+      const flat =
+        ["keychain", "relief"].includes(kind) ||
+        (kind === "product" &&
+          !["figure", "standee"].includes(this.model.report.product));
       this.az = -Math.PI / 2 + (top ? 0 : flat ? 0.16 : 0.42);
       this.tilt = top ? Math.PI / 2 : flat ? 1.0 : 0.32;
       this.draw();
@@ -329,6 +332,8 @@ export class Viewer {
       unit = px / dpi;
     shadow.hidden =
       tilt < 0.08 ||
+      (model.report.kind === "product" &&
+        !["standee", "figure"].includes(model.report.product)) ||
       model.report.kind === "keychain" ||
       model.report.kind === "relief";
     Object.assign(shadow.style, {

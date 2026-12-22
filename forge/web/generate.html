@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenForge · Generator</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="makers.css" />
+    <link rel="stylesheet" href="generate.css" />
+    <script type="module" src="generate.js"></script>
+  </head>
+  <body class="generator">
+    <header>
+      <a class="brand" href="/"
+        ><svg
+          width="36"
+          height="36"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.6"
+        >
+          <path
+            d="M20 37 5 28V12L20 3l15 9v16l-9 5V16l-6-3-6 3v7l6 3v-7"
+          /></svg
+        >OpenForge</a
+      ><span class="context">Generator</span>
+      <div class="row actions">
+        <button id="save" disabled>Save project</button
+        ><button id="bundle" disabled class="primary">Print kit ↓</button>
+      </div>
+    </header>
+    <main>
+      <section id="viewport">
+        <form id="request" class="prompt">
+          <input
+            aria-label="Print request"
+            id="prompt"
+            maxlength="160"
+            placeholder="65 mm Sprout keychain with a 5 mm hole"
+          /><button class="primary">Generate</button>
+        </form>
+        <div class="help" id="hint">
+          Use a library name, product, size and optional label in quotes
+        </div>
+        <div id="stage">
+          <div class="shadow" hidden></div>
+          <canvas aria-label="Printable model preview"></canvas>
+          <div id="progress" role="status">Building model…</div>
+        </div>
+        <div class="tools row">
+          <div class="row">
+            <button id="reset">3D</button><button id="top">Top</button
+            ><button id="mono" aria-pressed="false">One color</button>
+          </div>
+          <div class="row">
+            <button id="minus" aria-label="Zoom out">−</button
+            ><button id="plus" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <div id="summary">
+          <strong id="title"></strong><span id="dims"></span
+          ><span id="health"></span>
+        </div>
+      </section>
+      <aside>
+        <a href="/" class="back">← All tools</a>
+        <h1>Make a print</h1>
+        <div class="row">
+          <select id="source" aria-label="Source design"></select>
+          <input
+            type="file"
+            id="file"
+            hidden
+            accept=".png,.jpg,.jpeg,.webp,.stl,.json"
+          /><button id="import">Import ↑</button>
+        </div>
+        <p id="intro">Drop a PNG, JPG, WebP, STL or .forge.json anywhere.</p>
+        <div class="row" id="links">
+          <button class="link" id="edit" hidden>Edit shapes ↗</button
+          ><button class="link" id="remember" disabled>+ Add to library</button>
+        </div>
+        <form id="store" hidden>
+          <div class="row">
+            <input
+              id="nickname"
+              required
+              maxlength="40"
+              aria-label="Library name"
+              placeholder="Source name"
+            /><button class="primary">Add</button>
+          </div>
+          <p>
+            Saves the artwork or model in the local library folder. Type this
+            name in future requests.
+          </p>
+        </form>
+        <div class="eyebrow">PRODUCT</div>
+        <div id="types"></div>
+        <div id="fields">
+          <div class="twins">
+            <label
+              ><span id="sizeTitle">Art size · mm</span
+              ><input id="size" type="number" min="28" max="150"
+            /></label>
+            <label data-for="figure" data-art
+              >Fullness · %<input
+                id="puff"
+                type="number"
+                min="10"
+                max="80"
+                step="5"
+            /></label>
+            <label data-for="figure" data-art
+              >Detail · mm<input
+                id="emboss"
+                type="number"
+                min="0"
+                max="3"
+                step=".2"
+            /></label>
+            <label data-for="figure" data-art
+              >Preview tint<input id="resin" type="color"
+            /></label>
+            <label data-for="keychain necklace"
+              >Hole Ø · mm<input
+                id="hole"
+                type="number"
+                min="3"
+                max="8"
+                step=".5"
+            /></label>
+            <label data-for="magnet"
+              >Magnet Ø · mm<input
+                id="magnet"
+                type="number"
+                min="4"
+                max="18"
+                step=".5"
+            /></label>
+            <label data-for="keychain magnet badge necklace standee stamp"
+              >Backing · mm<input
+                id="thickness"
+                type="number"
+                step=".2"
+                min="2"
+                max="7"
+            /></label>
+            <label data-for="keychain"
+              >Loop angle · °<input
+                id="mount"
+                type="number"
+                min="-180"
+                max="180"
+                step="5"
+            /></label>
+            <label data-for="magnet"
+              >Magnet depth<input
+                id="depth"
+                type="number"
+                min="1"
+                max="5"
+                step=".2"
+            /></label>
+          </div>
+          <label data-for="keychain magnet badge necklace standee"
+            >Raised name<input
+              id="label"
+              maxlength="14"
+              placeholder="Optional · up to 14 characters"
+          /></label>
+          <div id="paintSection" hidden>
+            <div class="heading row">
+              <span class="eyebrow">FILAMENT BANDS</span
+              ><button class="link" id="restore">Reset colors</button>
+            </div>
+            <div id="bands"></div>
+            <p>Set each color above its marked height in mm.</p>
+          </div>
+          <details id="tuning">
+            <summary>Source & detail</summary>
+            <div class="twins">
+              <label data-3d
+                >Turn · °<input
+                  id="angle"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="15"
+              /></label>
+              <label data-3d data-flat
+                >Tilt · °<input
+                  id="tilt"
+                  type="number"
+                  min="-90"
+                  max="90"
+                  step="15"
+              /></label>
+              <label data-art
+                >Background<select id="background">
+                  <option value="auto">Auto</option>
+                  <option value="alpha">Keep all</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select></label
+              >
+              <label data-art
+                >Tolerance<input
+                  id="tolerance"
+                  type="number"
+                  min="0"
+                  max="190"
+                  step="5"
+              /></label>
+              <label data-flat
+                >Art colors<input id="colors" type="number" min="1" max="6"
+              /></label>
+              <label data-for="keychain badge magnet necklace standee"
+                >Band · mm<input
+                  id="layer"
+                  type="number"
+                  min=".4"
+                  max="1.4"
+                  step=".2"
+              /></label>
+              <label data-flat
+                >Rim · mm<input
+                  id="rim"
+                  type="number"
+                  min="1"
+                  max="6"
+                  step=".5"
+              /></label>
+              <label data-flat
+                >Smooth · mm<input
+                  id="smooth"
+                  type="number"
+                  min=".15"
+                  max=".9"
+                  step=".05"
+              /></label>
+            </div>
+            <label data-flat data-3d class="check"
+              ><input id="trimBase" type="checkbox" /> Hide named display
+              base</label
+            >
+          </details>
+        </div>
+        <p id="guidance"></p>
+        <div id="error" hidden role="alert"></div>
+        <div class="row equal">
+          <button id="stl" disabled>STL ↓</button
+          ><button id="plate" disabled>3MF ↓</button>
+        </div>
+        <button id="collection" class="wide" disabled>
+          Get all products ↓
+        </button>
+        <p id="batch">One ZIP with a separate print kit for each product.</p>
+      </aside>
+    </main>
+    <footer>
+      <span>Local studio &nbsp; · &nbsp; Drag to rotate</span
+      ><span>OPENFORGE &nbsp; 0.4.0 &nbsp; / &nbsp; 04A</span>
+    </footer>
+  </body>
+</html>
