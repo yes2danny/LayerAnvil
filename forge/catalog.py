@@ -114,6 +114,7 @@ def library(request):
             "items": items,
             "title": title if isinstance(title, str) else "Local library",
             "ams": (LIBRARY / "ams-profile.json").is_file(),
+            "amsFive": (LIBRARY / "ams-profile-5.json").is_file(),
         }
     if name in stock:
         return stock[name]

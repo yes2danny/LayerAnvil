@@ -1,4 +1,4 @@
-"""Export aligned material parts using a local four-filament Studio profile."""
+"""Export aligned material parts using local Studio profiles."""
 
 import json
 from io import BytesIO
@@ -17,23 +17,46 @@ def meta(node, key, value):
 
 
 def bambu(p, report, files):
-    if not PROFILE.is_file() or PROFILE.is_symlink():
-        raise ValueError("No local four-filament Bambu Studio profile.")
     colors = [band["color"].upper() for band in report["steps"]]
     unique = list(dict.fromkeys(colors))
-    if not colors or len(unique) > 4:
-        raise ValueError("Use up to four unique colors including the backing.")
+    if not colors or len(unique) > 5:
+        raise ValueError("Use up to five unique colors including the backing.")
+    dual = len(unique) == 5
+    profile = PROFILE.with_name("ams-profile-5.json") if dual else PROFILE
+    if not profile.is_file() or profile.is_symlink():
+        if dual:
+            raise ValueError(
+                "Use up to four unique colors or add an X2D ams-profile-5.json."
+            )
+        raise ValueError("No local four-filament Bambu Studio profile.")
+    count = 5 if dual else 4
     if max(report["dimensions"][:2]) > 150:
         raise ValueError("Reduce the width and depth to 150 mm for tower clearance.")
-    config = json.loads(PROFILE.read_text(encoding="utf-8-sig"))
+    config = json.loads(profile.read_text(encoding="utf-8-sig"))
     if (
         not isinstance(config, dict)
         or not isinstance(config.get("filament_colour"), list)
-        or len(config["filament_colour"]) != 4
-        or config.get("filament_type") != ["PLA"] * 4
+        or len(config["filament_colour"]) != count
+        or config.get("filament_type") != ["PLA"] * count
         or config.get("printable_area") != ["0x0", "256x0", "256x256", "0x256"]
     ):
-        raise ValueError("Choose a four-PLA profile with a 256 mm square plate.")
+        raise ValueError(f"Choose a {count}-PLA profile with a 256 mm square plate.")
+    mapping = ["1"] * 4
+    if dual:
+        if (
+            config.get("printer_model") != "Bambu Lab X2D"
+            or config.get("nozzle_diameter") != ["0.4", "0.4"]
+            or len(config.get("filament_settings_id") or []) != count
+        ):
+            raise ValueError("Choose an X2D five-PLA profile with two 0.4 mm nozzles.")
+        # Use the auxiliary nozzle only for the external fifth spool.
+        mapping.append("2")
+        config.update(
+            filament_map_mode="Manual",
+            filament_map=mapping,
+            filament_nozzle_map=mapping,
+            filament_volume_map=["0"] * count,
+        )
     if p.get("fineWalls") and p.get("inlay"):
         # Preserve user profile overrides below these limits, including any
         # slower nozzle/material variants. Purge and filament tuning stay local.
@@ -115,8 +138,8 @@ def bambu(p, report, files):
         ("plater_name", name),
         ("locked", "false"),
         ("filament_map_mode", "Manual"),
-        ("filament_maps", "1 1 1 1"),
-        ("filament_volume_maps", "0 0 0 0"),
+        ("filament_maps", " ".join(mapping)),
+        ("filament_volume_maps", " ".join(["0"] * count)),
     ]:
         meta(plate, key, value)
     inst = add(plate, "model_instance")

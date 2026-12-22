@@ -58,7 +58,7 @@ function status(msg = "") {
 }
 function buttons() {
   for (const id of downloads) $(id).disabled = !ready || busy;
-  $("ams").disabled = !ready || busy || slots > 4 || !slots;
+  $("ams").disabled = !ready || busy || !slots || slots > (libraryData?.amsFive ? 5 : 4);
   $("save").disabled = !p?.source || busy;
   $("remember").disabled = !p?.source || busy;
 }
@@ -111,8 +111,8 @@ function refresh() {
   $("softEdges").closest("label").hidden = !face || !!vector;
   $("undercoat").closest("label").hidden = !face || p.product === "magnet";
   $("coatNote").hidden = $("undercoat").closest("label").hidden || !p.undercoat;
-  $("fineWalls").closest("label").hidden = !face || !libraryData.ams;
-  $("wallNote").hidden = !face || !libraryData.ams || !p.fineWalls;
+  $("fineWalls").closest("label").hidden = !face || !(libraryData.ams || libraryData.amsFive);
+  $("wallNote").hidden = !face || !(libraryData.ams || libraryData.amsFive) || !p.fineWalls;
   if (vector)
     for (const id of ["background", "tolerance", "colors", "smooth"])
       $(id).closest("label").hidden = true;
@@ -146,12 +146,17 @@ function bands(steps, inlay) {
   $("bandTitle").textContent = inlay
     ? "FLAT FACE · " + slots + " COLORS"
     : "FILAMENT BANDS";
+  const hasProfile = slots === 5 ? libraryData.amsFive : libraryData.ams;
   $("bandNote").textContent = inlay
-    ? slots > 4
-      ? "Reduce to four colors for one AMS."
-      : "Each number is a filament in the project. Match it to a loaded spool in Studio."
+    ? "Each number is a filament in the project. Match it to a loaded spool in Studio."
     : "Set each color above its marked height in mm.";
-  $("ams").hidden = !libraryData.ams || !steps.length;
+  if (slots > 5)
+    $("bandNote").textContent = "Reduce to five colors including the backing.";
+  else if (slots === 5)
+    $("bandNote").textContent = hasProfile
+      ? "X2D · Match #1–4 to the main AMS and #5 to the auxiliary external spool. Check both nozzles in Studio."
+      : "Five colors need an X2D ams-profile-5.json. To use one AMS alone, merge a color.";
+  $("ams").hidden = !hasProfile || !steps.length;
   $("paintSection").hidden = !steps.length;
   $("bands").replaceChildren();
   const lining = steps.find((s) => s.internal);

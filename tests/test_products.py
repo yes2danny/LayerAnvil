@@ -109,6 +109,53 @@ class ProductTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "flat color"):
                 produce(make(artwork(), "cutter"), "/ams")
 
+    def test_fifth_color_uses_auxiliary_nozzle(self):
+        design = make(artwork(), inlay=True, border="#aa22aa")
+        cfg = {
+            "printer_model": "Bambu Lab X2D",
+            "nozzle_diameter": ["0.4", "0.4"],
+            "filament_colour": ["#ffffff"] * 5,
+            "filament_settings_id": ["Generic PLA"] * 5,
+            "filament_type": ["PLA"] * 5,
+            "printable_area": ["0x0", "256x0", "256x256", "0x256"],
+        }
+        with (
+            TemporaryDirectory() as temp,
+            patch("forge.ams.PROFILE", Path(temp) / "ams-profile.json") as profile,
+            patch("forge.catalog.LIBRARY", Path(temp)),
+        ):
+            path = profile.with_name("ams-profile-5.json")
+            self.assertFalse(library({})["amsFive"])
+            path.write_text(json.dumps(cfg))
+            self.assertTrue(library({})["amsFive"])
+            with ZipFile(BytesIO(produce(design, "/ams"))) as z:
+                xml = ET.fromstring(z.read("Metadata/model_settings.config"))
+                plate = {
+                    v.get("key"): v.get("value") for v in xml.findall("plate/metadata")
+                }
+                parts = [
+                    v.find("metadata[@key='extruder']").get("value")
+                    for v in xml.findall(".//part")
+                ]
+                self.assertEqual(set(parts), set("12345"))
+                self.assertEqual(plate["filament_maps"], "1 1 1 1 2")
+                self.assertEqual(plate["filament_volume_maps"], "0 0 0 0 0")
+                project = json.loads(z.read("Metadata/project_settings.config"))
+                self.assertEqual(project["filament_map"], ["1"] * 4 + ["2"])
+                self.assertEqual(project["filament_map_mode"], "Manual")
+                self.assertEqual(len(set(project["filament_colour"])), 5)
+                self.assertEqual(project["filament_colour"][0], "#AA22AA")
+            self.assertEqual(json.loads(path.read_text()), cfg)
+            for key, value in (
+                ("printer_model", "Single nozzle"),
+                ("nozzle_diameter", ["0.4", "0.6"]),
+                ("filament_type", ["PLA"] * 4 + ["PETG"]),
+                ("filament_settings_id", ["PLA"] * 4),
+            ):
+                path.write_text(json.dumps({**cfg, key: value}))
+                with self.assertRaises(ValueError):
+                    produce(design, "/ams")
+
     def test_paired_surface_and_invalid_index(self):
         def encode(array, kind):
             return base64.b64encode(np.asarray(array, dtype=kind).tobytes()).decode()
