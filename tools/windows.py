@@ -34,7 +34,7 @@ def bundle(native=False):
             "--noupx",
             "--console",
             "--icon",
-            "NONE",
+            str(ROOT / "branding" / "LayerAnvil.ico"),
             "--log-level",
             "WARN",
             "--distpath",
@@ -107,7 +107,7 @@ def bundle(native=False):
             "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Press Ctrl+C in the console to stop.\n\nFor Discover, open Start LayerAnvil Discover.cmd. It can start the optional local Bambuddy 08M companion if already installed with Docker Desktop. Press Ctrl+C to stop both if the launcher started it. If you closed the console, run Stop Bambuddy.cmd to stop the companion. See docs/build_08n.md.\n\nNo separate Python install is needed. See LICENSE and ThirdParty for notices.",
             encoding="utf8",
         )
-        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.13" if native else "")
+        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.14" if native else "")
         print(shutil.make_archive(str(target / name), "zip", temp, "LayerAnvil"))
 
 

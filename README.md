@@ -1,8 +1,8 @@
-# LayerAnvil
+# <img src="forge/web/anvil.png" alt="" width="48" height="48" valign="middle"> LayerAnvil
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-**[Discover preview · 08N](docs/build_08n.md)** — Open Discover from the studio home page. Browse MakerWorld in your browser, paste a full model or profile link, and check the selection locally. Choose a downloaded 3MF or drop it into the inspector to review it offline without a printer or account. This shows project defaults and selected object and part support settings. Verify part settings, nozzle, plate and AMS assignments in the slicer.
+**[Discover preview · 08O](docs/build_08o.md)** — Open Discover from the studio home page. Browse MakerWorld in your browser, paste a full model or profile link, and check the selection locally. Choose a downloaded 3MF or drop it into the inspector to review it offline without a printer or account. This shows project defaults and selected object and part support settings. Verify part settings, nozzle, plate and AMS assignments in the slicer.
 
 For link review, run the optional [Bambuddy companion](https://github.com/yes2danny/bambuddy/blob/codex/layeranvil-handoff/LAYERANVIL.md) on the same computer. After installing the companion, open **Start LayerAnvil Discover.cmd** in the Windows preview. Check a link and open the review. Finish local setup and sign in when prompted, then choose Resolve. Press Ctrl+C to exit. If you closed the console, use **Stop Bambuddy.cmd**. The companion has its own license, account setup and data. LayerAnvil receives no login or printer code. The website and Resolve need internet access. Printer controls and remote access are outside this preview.
 

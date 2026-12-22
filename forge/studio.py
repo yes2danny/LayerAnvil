@@ -28,6 +28,8 @@ ASSETS = {
     "/discover.js": "discover.js",
     "/printed-forms.png": "printed-forms.png",
     "/anvil.svg": "anvil.svg",
+    "/anvil.png": "anvil.png",
+    "/apple-touch-icon.png": "apple-touch-icon.png",
     "/orbit": "index.html",
     "/generate": "generate.html",
     "/generate.js": "generate.js",
