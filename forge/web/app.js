@@ -1,4 +1,5 @@
 import { Viewer } from "./viewer.js";
+import { autosave } from "./recovery.js";
 import {
   adjacent,
   complete,
@@ -148,7 +149,9 @@ async function generate(project) {
   syncForm();
   try {
     const response = await post("/build", project);
+      const rebuilding = !!model;
     model = await response.json();
+      if (rebuilding) autosave(model.project);
     const p = model.project,
       r = model.report;
     route = p.route;

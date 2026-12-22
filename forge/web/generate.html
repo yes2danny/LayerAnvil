@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="makers.css" />
     <link rel="stylesheet" href="generate.css" />
+    <link rel="stylesheet" href="precision.css" />
+    <link rel="stylesheet" href="cuts.css" />
     <script type="module" src="generate.js"></script>
   </head>
   <body class="generator">
@@ -50,6 +52,22 @@
           <div id="progress" role="status">Building model…</div>
         </div>
         <div class="tools row">
+          <button id="precision" hidden disabled>
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 0v6m0 12v6M0 12h6m12 0h6" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+            </svg>
+            Precision color
+          </button>
           <div class="row">
             <button id="reset">3D</button><button id="top">Top</button
             ><button id="mono" aria-pressed="false">One color</button>
@@ -95,8 +113,8 @@
             /><button class="primary">Add</button>
           </div>
           <p>
-            Saves the artwork or model in the local library folder. Type this
-            name in future requests.
+            Saves the original artwork or model in the local library. Use Save
+            project to keep your color edits.
           </p>
         </form>
         <div class="eyebrow">PRODUCT</div>
@@ -189,6 +207,9 @@
               ><button class="link" id="restore">Reset colors</button>
             </div>
             <div id="bands"></div>
+            <button class="wide" id="editDetails" hidden disabled>
+              Edit individual details
+            </button>
             <p id="bandNote">Set each color above its marked height in mm.</p>
             <button class="wide primary" id="ams" disabled hidden>
               AMS project · 3MF ↓
@@ -297,11 +318,114 @@
           Get all products ↓
         </button>
         <p id="batch">One ZIP with a separate print kit for each product.</p>
+        <button id="openCuts" class="wide" disabled>
+          Split or flatten base
+        </button>
       </aside>
     </main>
+    <dialog id="colorStudio" aria-labelledby="colorTitle">
+      <div class="pc-head">
+        <div>
+          <h2 id="colorTitle">Precision color</h2>
+          <span id="pcSubject"></span>
+        </div>
+        <div class="row">
+          <button id="pcUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button id="pcRedo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+        </div>
+      </div>
+      <div class="pc-body">
+        <div class="pc-board">
+          <svg
+            id="pcArt"
+            role="img"
+            aria-label="Top view. Select a color detail or drag to pan."
+            fill-rule="evenodd"
+          >
+            <g id="pcDrawing"></g>
+            <g id="pcMark" pointer-events="none" fill="none">
+              <path
+                stroke="white"
+                stroke-width="4"
+                vector-effect="non-scaling-stroke"
+              />
+              <path
+                stroke="#007272"
+                stroke-width="2"
+                vector-effect="non-scaling-stroke"
+              />
+              <circle
+                id="pcTarget"
+                stroke="#007272"
+                stroke-width="1.5"
+                stroke-dasharray="4 3"
+                vector-effect="non-scaling-stroke"
+              />
+            </g>
+          </svg>
+          <div class="pc-view row">
+            <button id="pcMinus" aria-label="Zoom out of artwork">−</button>
+            <button id="pcFit" title="Fit whole design">Fit</button>
+            <button id="pcPlus" aria-label="Zoom into artwork">+</button>
+            <button id="pcFocus" title="Center and enlarge the selected detail">
+              Zoom to detail
+            </button>
+          </div>
+        </div>
+        <section class="pc-inspector">
+          <span class="eyebrow">SELECT A DETAIL</span>
+          <p>
+            Click the artwork or step through details from smallest to largest.
+          </p>
+          <button id="pcReview" aria-pressed="false" class="wide"></button>
+          <p id="pcRisk"></p>
+          <div class="pc-selection">
+            <button id="pcPrev" aria-label="Previous detail">‹</button>
+            <div aria-live="polite">
+              <strong id="pcDetail"></strong>
+              <span id="pcArea"></span>
+            </div>
+            <button id="pcNext" aria-label="Next detail">›</button>
+          </div>
+          <div class="row heading">
+            <span class="eyebrow">ASSIGN FILAMENT</span>
+            <span id="pcCount"></span>
+          </div>
+          <div id="pcPalette"></div>
+          <form id="pcCustom" class="row">
+            <input
+              id="pcPicker"
+              aria-label="Pick a custom color"
+              type="color"
+              value="#ffab2e"
+            />
+            <input
+              id="pcHex"
+              aria-label="Custom color hex code"
+              value="#FFAB2E"
+              maxlength="7"
+              autocomplete="off"
+              spellcheck="false"
+              required
+              pattern="#?[0-9a-fA-F]{6}"
+              title="Enter a six-digit hex color"
+            />
+            <button id="pcUse">Use color</button>
+          </form>
+          <p id="pcLimit"></p>
+          <button class="link" id="pcRestore">Restore this detail</button>
+          <div id="pcMessage" role="alert" hidden></div>
+        </section>
+      </div>
+      <div class="pc-bottom">
+        <span id="pcChanged" role="status"></span>
+        <button id="pcCancel">Cancel</button>
+        <button id="pcApply" class="primary">Apply changes</button>
+      </div>
+    </dialog>
     <footer>
       <span>Local studio &nbsp; · &nbsp; Drag to rotate</span
-      ><span>OPENFORGE &nbsp; 0.7.1 &nbsp; / &nbsp; 07B</span>
+      ><span>OPENFORGE &nbsp; 0.8.0 &nbsp; / &nbsp; 08A</span>
     </footer>
   </body>
 </html>

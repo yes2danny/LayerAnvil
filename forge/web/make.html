@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="makers.css" />
+    <link rel="stylesheet" href="cuts.css" />
     <script type="module" src="make.js"></script>
   </head>
   <body class="maker">
@@ -79,12 +80,13 @@
           hidden
         /><input id="stl" type="file" accept=".stl" hidden />
         <div id="hint" class="note"></div>
+        <button id="openCuts" class="wide" disabled>Split or flatten base</button>
         <div id="error" role="alert" hidden></div>
       </aside>
     </main>
     <footer>
       <span id="checks" aria-live="polite">Building the preview…</span
-      ><span>OPENFORGE &nbsp; 0.7.1 &nbsp; / &nbsp; 07B</span>
+      ><span>OPENFORGE &nbsp; 0.8.0 &nbsp; / &nbsp; 08A</span>
     </footer>
     <dialog id="download">
       <div class="row heading">

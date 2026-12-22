@@ -1,4 +1,5 @@
 import { Viewer } from "./viewer.js";
+import { autosave } from "./recovery.js";
 const $ = (id) => document.getElementById(id);
 const panel = $("settings");
 const viewer = new Viewer(
@@ -203,7 +204,12 @@ function buttons() {
   $("undo").disabled = !undo.length;
   $("redo").disabled = !redo.length;
   $("export").disabled = !built || !!model?.report.issue;
+  $("openCuts").disabled = $("export").disabled;
 }
+$("openCuts").onclick = async () => {
+  const { openCuts } = await import("./cuts.js");
+  openCuts(project, $("name").textContent);
+};
 function restore(stack, other) {
   if (!stack.length) return;
   other.push(state());
@@ -218,6 +224,7 @@ $("undo").onclick = () => restore(undo, redo);
 $("redo").onclick = () => restore(redo, undo);
 document.addEventListener("keydown", (e) => {
   if (
+    document.querySelector("dialog[open]") ||
     !(e.ctrlKey || e.metaKey) ||
     e.key.toLowerCase() !== "z" ||
     e.target.tagName === "INPUT"
@@ -562,7 +569,9 @@ async function request(path, input) {
     );
   return response;
 }
-function update() {
+let modified = false;
+function update(changed = true) {
+  modified = changed;
   $("products").hidden = !["builder", "creature"].includes(project.kind);
   $("products").disabled = true;
   revision++;
@@ -601,6 +610,7 @@ async function render() {
     const data = await (await request("/preview", project)).json();
     if (rev !== revision) return;
     model = data;
+    if (modified && !data.report.issue) autosave(project);
     $("save").disabled = false;
     $("products").disabled = false;
     model.base = settings().thickness;
@@ -754,6 +764,7 @@ $("products").onclick = async () => {
   const data = returning
     ? { ...returning, settings: { ...returning.settings, source: project } }
     : project;
+  if (returning && modified) delete data.settings.regionPaints;
   const cache = await caches.open("openforge-import");
   await cache.put("/temporary/" + id, new Response(JSON.stringify(data)));
   location.href = "/generate#" + id;
@@ -781,7 +792,7 @@ async function start() {
     };
   }
   controls();
-  update();
+  update(false);
 }
 start().catch((e) => {
   $("status").textContent = e.message;

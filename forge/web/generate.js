@@ -1,5 +1,7 @@
 import { setupShelf, matchSource } from "./shelf.js";
 import { Viewer } from "./viewer.js";
+import { editColors } from "./precision.js";
+import { autosave, colorDraft } from "./recovery.js";
 const $ = (id) => document.getElementById(id);
 const viewer = new Viewer(document.querySelector("canvas"), [
   document.querySelector(".shadow"),
@@ -38,6 +40,7 @@ const products = {
 const keys = Object.keys(products);
 const downloads = ["ams", "bundle", "collection", "plate", "stl"];
 let libraryData,
+  faceMap,
   slots = 0;
 let defaults,
   names,
@@ -58,7 +61,13 @@ function status(msg = "") {
 }
 function buttons() {
   for (const id of downloads) $(id).disabled = !ready || busy;
-  $("ams").disabled = !ready || busy || !slots || slots > (libraryData?.amsFive ? 5 : 4);
+  $("openCuts").disabled = !ready || busy;
+  for (const id of ["precision", "editDetails"]) {
+    $(id).hidden = !faceMap?.regions.length;
+    $(id).disabled = !ready || busy;
+  }
+  $("ams").disabled =
+    !ready || busy || !slots || slots > (libraryData?.amsFive ? 5 : 4);
   $("save").disabled = !p?.source || busy;
   $("remember").disabled = !p?.source || busy;
 }
@@ -111,8 +120,10 @@ function refresh() {
   $("softEdges").closest("label").hidden = !face || !!vector;
   $("undercoat").closest("label").hidden = !face || p.product === "magnet";
   $("coatNote").hidden = $("undercoat").closest("label").hidden || !p.undercoat;
-  $("fineWalls").closest("label").hidden = !face || !(libraryData.ams || libraryData.amsFive);
-  $("wallNote").hidden = !face || !(libraryData.ams || libraryData.amsFive) || !p.fineWalls;
+  $("fineWalls").closest("label").hidden =
+    !face || !(libraryData.ams || libraryData.amsFive);
+  $("wallNote").hidden =
+    !face || !(libraryData.ams || libraryData.amsFive) || !p.fineWalls;
   if (vector)
     for (const id of ["background", "tolerance", "colors", "smooth"])
       $(id).closest("label").hidden = true;
@@ -165,7 +176,7 @@ function bands(steps, inlay) {
       " Undercoat uses #" +
       (1 + palette.indexOf(lining.color.toLowerCase())) +
       ".";
-  steps.forEach(({ color, from_mm, inks, backing, internal }, i) => {
+  steps.forEach(({ color, from_mm, inks, regionIds, backing, internal }, i) => {
     if (internal) return;
     if (
       inlay &&
@@ -185,6 +196,7 @@ function bands(steps, inlay) {
     paint.onchange = () => {
       if (inlay) {
         for (const index of inks || []) p.paints[index] = paint.value;
+        for (const id of regionIds || []) p.regionPaints[id] = paint.value;
         if (backing || i === 0) p.border = paint.value;
       } else if (i) p.paints[i - 1] = paint.value;
       else p.border = paint.value;
@@ -213,34 +225,69 @@ function fail(e) {
   status(e.message);
   error(e.message);
 }
-function preview(delay = 0) {
+function preview(delay = 0, changed = true) {
   const rev = invalidate();
   timer = setTimeout(async () => {
     try {
       const data = await (await post("preview", project())).json();
       if (rev !== revision) return;
-      const r = data.report;
-      const shown = viewer.load(data);
-      if (lastType !== p.product) viewer.reset();
-      lastType = p.product;
-      bands(r.steps, r.inlay);
-      $("dims").textContent = r.dimensions.join(" × ") + " mm";
-      $("health").textContent = r.issue
-        ? "Check model"
-        : r.contours
-          ? "✓ Closed solid · vector"
-          : "✓ Closed solid";
-      if (r.issue) error(r.issue);
-      status(
-        r.issue || (shown ? "" : "WebGL unavailable. Downloads still work."),
-      );
-      ready = !r.issue;
-      buttons();
+      showModel(data);
+      if (ready && changed) autosave(project());
     } catch (e) {
       if (rev === revision) fail(e);
     }
   }, delay);
 }
+function showModel(data) {
+  faceMap = data.precision;
+  const count = Object.keys(p.regionPaints || {}).length;
+  $("editDetails").textContent = count
+    ? "Edit individual details · " + count + " recolored"
+    : "Edit individual details";
+  const r = data.report;
+  const shown = viewer.load(data);
+  if (lastType !== p.product) viewer.reset();
+  lastType = p.product;
+  bands(r.steps, r.inlay);
+  $("dims").textContent = r.dimensions.join(" × ") + " mm";
+  $("health").textContent = r.issue
+    ? "Check model"
+    : r.contours
+      ? "✓ Closed solid · vector"
+      : "✓ Closed solid";
+  if (r.issue) error(r.issue);
+  status(r.issue || (shown ? "" : "WebGL unavailable. Downloads still work."));
+  ready = !r.issue;
+  buttons();
+}
+$("openCuts").onclick = async () => {
+  const { openCuts } = await import("./cuts.js");
+  openCuts(project(), $("title").textContent);
+};
+$("precision").onclick = $("editDetails").onclick = () => {
+  const rev = revision;
+  const draft = colorDraft(project());
+  editColors(
+    faceMap,
+    $("title").textContent,
+    async (regionPaints) => {
+      const settings = { ...p, regionPaints };
+      const data = await (
+        await post("preview", { ...project(), settings })
+      ).json();
+      if (revision !== rev)
+        throw Error("The design changed. Reopen the editor.");
+      if (data.report.issue) throw Error(data.report.issue);
+      p = settings;
+      ++revision;
+      viewer.draw({ mono: false });
+      $("mono").setAttribute("aria-pressed", "false");
+      showModel(data);
+      autosave(project());
+    },
+    draft,
+  );
+};
 async function shapeSource(data) {
   if (data.kind === "creature") {
     const { shapes } = await (await post("preview", data)).json();
@@ -273,6 +320,7 @@ async function use(name, source, patch = {}) {
       softEdges: false,
       border: defaults.border,
       paints: [],
+      regionPaints: {},
       angle: 0,
       tilt: 0,
       background: "auto",
@@ -292,7 +340,18 @@ async function use(name, source, patch = {}) {
     "Try " + subject + " magnet or type another library name";
   lastType = null;
   refresh();
-  preview();
+  preview(0, Object.keys(patch).length > 0);
+}
+function resetForOutlineChange() {
+  if (
+    Object.keys(p.regionPaints || {}).length &&
+    !confirm(
+      "Rebuilding the outlines will clear individual color edits. Continue?",
+    )
+  )
+    return false;
+  delete p.regionPaints;
+  return true;
 }
 async function request(text) {
   const label = text.match(/["“]([^"”]+)["”]/);
@@ -364,8 +423,14 @@ async function request(text) {
   }
   if (!name && !p && patch.product && !label) return use(names[0], null, patch);
   if (p && (!name || name === subject)) {
+    const reprocess =
+      "colors" in patch ||
+      ("size" in patch &&
+        patch.size !== p.size &&
+        !(p.useContours && p.source.contours));
+    if (reprocess && !resetForOutlineChange()) return;
     $("prompt").value = "";
-    if ("colors" in patch || "inlay" in patch) {
+    if ("colors" in patch || (patch.inlay && !p.inlay)) {
       p.paints = [];
       p.border = defaults.border;
     }
@@ -389,6 +454,26 @@ for (const [kind, [label]] of Object.entries(products)) {
 for (const input of inputs)
   input.oninput = () => {
     if (!p) return;
+    const retrace = [
+      "colors",
+      "smooth",
+      "softEdges",
+      "background",
+      "tolerance",
+      "size",
+      "angle",
+      "tilt",
+      "trimBase",
+    ];
+    if (
+      ["inlay", "useContours"].includes(input.id) ||
+      (retrace.includes(input.id) && !(p.useContours && p.source.contours))
+    ) {
+      if (!resetForOutlineChange()) {
+        refresh();
+        return;
+      }
+    }
     p[input.id] =
       input.type === "checkbox"
         ? input.checked
@@ -405,6 +490,7 @@ for (const input of inputs)
   };
 $("restore").onclick = () => {
   p.paints = [];
+  delete p.regionPaints;
   p.border = defaults.border;
   preview();
 };
@@ -464,6 +550,9 @@ async function loadFile(file) {
   const cols = (canvas.width = Math.max(8, Math.round(bitmap.width * ratio))),
     rows = (canvas.height = Math.max(8, Math.round(bitmap.height * ratio)));
   const ctx = canvas.getContext("2d");
+  // Preserve the source palette. Bilinear resampling invents intermediate
+  // colors at hard edges, which can turn into tiny extra filament regions.
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(bitmap, 0, 0, cols, rows);
   bitmap.close();
   await use(name, {
@@ -491,6 +580,7 @@ document.ondragleave = () => document.body.classList.remove("drop");
 document.ondrop = (e) => {
   e.preventDefault();
   document.ondragleave();
+  if (document.querySelector("dialog[open]")) return;
   loadFile(e.dataTransfer.files[0]).catch(fail);
 };
 $("edit").onclick = async () => {

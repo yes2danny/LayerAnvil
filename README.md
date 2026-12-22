@@ -2,11 +2,11 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.7.1 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.7.1/OpenForge-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/OpenForge/releases/tag/v0.7.1) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
+[Download OpenForge 0.8.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.8.0/OpenForge-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/OpenForge/releases/tag/v0.8.0) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
 
 Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
-**New in 0.7.1** — Export five-color X2D projects using a local profile. The optional light undercoat now stays inside each color region to reduce show-through at seams. If you’re upgrading, copy your existing `library` folder beside the new executable to keep your designs, previews and printer profiles.
+**New in 0.8.0** — [Recolor one detail](#precision-color), check small features, [split models or flatten a base](#split-or-flatten-base), and [recover recent edits](#local-recovery). When upgrading, copy your existing `library` folder beside the new executable to keep your designs, previews and printer profiles.
 
 ![A layered Sprout keychain in the OpenForge generator](docs/generator.png)
 
@@ -53,6 +53,33 @@ Open the resulting file as a project, check printer, plate, purge volumes and ma
 Use **#001 keychain** or **Sunny badge**. An optional `library/previews.json` maps source names to base64 PNG strings. Artwork sources can also carry a closed, colored mesh for figure mode. See [the surface decoder](forge/paired.py) and [the cube example](tests/test_products.py) for the indexed format. Figure STL exports contain a single solid with a base, with colors in the viewer only.
 
 ![The gallery with the generator and original design tools](docs/gallery.png)
+
+## Precision color
+
+Try **flat Sprout keychain** or use **Flat color inlay** on a keychain, badge, magnet or necklace. Artwork, pre-separated vector outlines and projections of 3D shapes all use the same editor.
+
+1. Open **Precision color** below the preview. Click a detail or use the left and right arrow keys to step through areas from smallest to largest. Scroll to zoom, drag to pan or use **Zoom to detail**.
+2. Choose **Review** to step through regions smaller than 1 mm² or too narrow to contain a 0.4 mm circle. These include intentional highlights. Check the slicer before changing them. The review flags never delete a detail.
+3. Assign an existing swatch or enter a six-digit hex color. The editor counts up to five active filaments including the backing. Match a spot to the surrounding color to merge it. Use the main swatches for a whole color, the rim or a label.
+4. Undo, redo or restore a detail, then **Apply changes** to rebuild the print. **Save project** keeps edits and the source together. Use **3MF** or **AMS project** for material boundaries. **Add to library** stores the original source.
+
+Vector edits follow the artwork when resized. Retracing an image or model can change the outlines and requires resetting individual edits. Open edited projects with version 0.8.0 or newer.
+
+![Changing just one eye highlight on Sprout](docs/precision.png)
+
+## Split or flatten base
+
+Choose **Split or flatten base** in the generator or a design tool with a closed model. Cut it in two or shave off the low side to create a flat base. Choose X, Y or Z and move the plane in millimetres. **Cut view** shows the seam. **Bed view** shows how the parts will sit.
+
+The ZIP contains one or two geometry-only STLs, the measurements and print notes. Each STL is centered separately with the cut face down. Arrange the parts in your slicer. OpenForge checks for disconnected pieces, closed meshes and flat contact, but support and fit still need a test print. The source model stays intact.
+
+![Two halves of Sprout with the cut highlighted](docs/cuts.png)
+
+## Local recovery
+
+After a successful edit or Orbit rebuild, the studio saves a recovery copy on this computer. Unapplied color edits have a separate draft after a short pause. Canceling the editor discards that session’s draft. Select **Recover recent work** on the home page to resume or discard the latest copy per tool. Two generations are kept so damage to the latest file can fall back to the previous one.
+
+Recovery files contain project data, including imported artwork and meshes. Windows stores them under `%LOCALAPPDATA%\OpenForge\Recovery`. Other systems use `$XDG_STATE_HOME/OpenForge/Recovery` or `~/.local/state/OpenForge/Recovery`. Set `OPENFORGE_RECOVERY_DIR` to choose another local folder. Keep using **Save project** for permanent copies and separate versions.
 
 ## Start a project
 

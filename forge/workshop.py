@@ -44,27 +44,34 @@ def scale_items(items, factor):
     ]
 
 
-@lru_cache(maxsize=3)
-def generate(key):
-    data = json.loads(key)
+def project_assembly(data):
+    """Build a project in its native coordinates before preparing output."""
     p = data["settings"]
     kind = data["kind"]
-    shapes = None
     if kind == "product":
-        assembly = product(p)
-        shapes = getattr(assembly, "items", None)
-    elif kind == "creature":
+        return product(p)
+    if kind == "creature":
         shapes, height = creature(p)
         original = assemble(shapes).solid
         bounds = original.bounding_box()
         shapes = scale_items(shapes, height / (bounds[5] - bounds[2]))
         assembly = assemble(shapes)
-    elif kind == "builder":
-        assembly = assemble(p["items"])
-    elif kind == "relief":
-        assembly = height_map(p)
-    else:
-        assembly = keychain(p)
+        assembly.items = shapes
+        return assembly
+    if kind == "builder":
+        return assemble(p["items"])
+    if kind == "relief":
+        return height_map(p)
+    return keychain(p)
+
+
+@lru_cache(maxsize=3)
+def generate(key):
+    data = json.loads(key)
+    p = data["settings"]
+    kind = data["kind"]
+    assembly = project_assembly(data)
+    shapes = getattr(assembly, "items", None)
     solid = assembly.solid
     if solid.status() != m.Error.NoError or solid.is_empty():
         raise ValueError("No solid left. Adjust the size or position of the cut.")
@@ -123,6 +130,7 @@ def generate(key):
         "shapes": shapes,
     }
     if getattr(assembly, "inlay", False):
+        result["precision"] = assembly.precision
         report["inlay"] = True
         report["contours"] = assembly.contours
         # Render the actual material parts. The separate STL export is the

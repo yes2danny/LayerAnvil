@@ -24,6 +24,11 @@ ASSETS = {
     "/orbit": "index.html",
     "/generate": "generate.html",
     "/generate.js": "generate.js",
+    "/precision.js": "precision.js",
+    "/precision.css": "precision.css",
+    "/cuts.css": "cuts.css",
+    "/cuts.js": "cuts.js",
+    "/recovery.js": "recovery.js",
     "/shelf.js": "shelf.js",
     "/generate.css": "generate.css",
     "/make": "make.html",
@@ -43,6 +48,9 @@ ASSETS = {
 
 build_lock = Lock()
 NEW = {
+    "/cut-preview": "application/json",
+    "/cut-export": "application/zip",
+    "/recovery": "application/json",
     "/remember": "application/json",
     "/library": "application/json",
     "/collection": "application/zip",
@@ -82,8 +90,16 @@ def compile_project(project):
 def render_request(data, endpoint="/build"):
     if endpoint == "/library":
         return json.dumps(library(data)).encode()
+    if endpoint == "/recovery":
+        from .recovery import recovery
+
+        return recovery(data)
     if endpoint in NEW:
         with build_lock:
+            if endpoint in ("/cut-preview", "/cut-export"):
+                from .cuts import cut_project
+
+                return cut_project(data, endpoint)
             if endpoint == "/remember":
                 return json.dumps(remember(data)).encode()
             return produce(data, endpoint)
@@ -112,7 +128,11 @@ class Handler(BaseHTTPRequestHandler):
             "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
         )
         self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.wfile.write(content)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # Moving the cutting plane cancels an earlier preview in flight.
+            self.close_connection = True
 
     def do_GET(self):
         route = self.path.partition("?")[0]

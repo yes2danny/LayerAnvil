@@ -1,6 +1,32 @@
 * {
   box-sizing: border-box;
 }
+#recoveryError {
+  background: #fff3dc;
+  padding: 10px 18px;
+  color: #93360d;
+}
+#recovery {
+  margin: 0 0 24px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: white;
+}
+#recovery summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--teal);
+}
+#draftList .row {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+#draftList span {
+  flex: 1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 :root {
   --ink: #1c2a2f;
   --muted: #596a6e;

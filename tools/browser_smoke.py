@@ -8,6 +8,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
@@ -15,6 +16,18 @@ from playwright.sync_api import sync_playwright
 
 @contextmanager
 def studio():
+    # Never read or replace real drafts during automated edits, including
+    # the portable app test (the child inherits this environment variable).
+    with (
+        tempfile.TemporaryDirectory() as folder,
+        patch.dict(os.environ, OPENFORGE_RECOVERY_DIR=folder),
+        _studio() as url,
+    ):
+        yield url
+
+
+@contextmanager
+def _studio():
     if len(sys.argv) == 2:
         # Use a separate directory, with no source or working Python on PATH.
         with tempfile.TemporaryDirectory() as root:
@@ -284,6 +297,11 @@ def generator(page, url):
     done()
     page.fill("#label", "")
     done()
+    page.check("#inlay")
+    done()
+    page.click("#precision")
+    assert page.locator("#pcDrawing [data-id]").count() >= 1
+    page.click("#pcCancel")
     # An arbitrary PNG created locally, with real transparency and a dark feature.
     image = page.evaluate("""async () => {
         const canvas=document.createElement("canvas")
@@ -293,6 +311,7 @@ def generator(page, url):
         g.fillRect(12,10,72,76)
         g.fillStyle="#172320"
         g.fillRect(30,29,14,21)
+        g.fillRect(56,29,14,21)
         return canvas.toDataURL().split(",")[1]
     }""")
     import base64
@@ -312,6 +331,26 @@ def generator(page, url):
     assert page.is_visible("#puff")
     page.click("[data-kind=badge]")
     done()
+    page.check("#inlay")
+    done()
+    page.click("#precision")
+    twins = page.locator('#pcDrawing path[data-id][fill="#172320"]')
+    assert twins.count() == 2
+    # Click the two separate areas that share a material, then change only one.
+    twins.first.click()
+    first = page.inner_text("#pcDetail")
+    twins.last.click()
+    assert page.inner_text("#pcDetail") != first
+    page.fill("#pcHex", "#3854ac")
+    page.click("#pcUse")
+    assert twins.count() == 1
+    page.click("#pcApply")
+    page.wait_for_selector("#colorStudio", state="hidden")
+    for kind in ("necklace", "keychain", "magnet", "badge"):
+        page.click(f'[data-kind="{kind}"]')
+        done()
+        assert "1 recolored" in page.inner_text("#editDetails")
+        assert "3 COLORS" in page.inner_text("#bandTitle")
     with page.expect_download() as collection:
         page.click("#collection")
     with ZipFile(collection.value.path()) as z:
@@ -319,6 +358,8 @@ def generator(page, url):
         assert len(index) == 8 and not any("skipped" in r for r in index.values()), (
             index
         )
+        for kind in ("keychain", "necklace", "badge", "magnet"):
+            assert any(s["color"] == "#3854ac" for s in index[kind]["steps"])
     if len(sys.argv) == 2:
         # Only the disposable portable installation is written to.
         page.click("#remember")
@@ -337,6 +378,63 @@ def generator(page, url):
     )
 
 
+def precision(page, url):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(url + "/generate?request=flat+Sprout+keychain")
+    page.click("#precision")
+    assert page.locator("#pcDrawing path[data-id]").count() >= 2
+    assert page.inner_text("#pcCount") == "4 / 5"
+    page.click("#pcFocus")
+    page.click("#pcFit")
+    page.keyboard.press("ArrowRight")
+    assert "Detail 2 " in page.inner_text("#pcDetail")
+    page.fill("#pcHex", "A1B2C3")
+    with page.expect_response(
+        lambda r: (
+            r.url.endswith("/recovery")
+            and r.request.post_data_json.get("slot") == "color"
+        )
+    ) as draft:
+        page.click("#pcUse")
+    assert draft.value.ok
+    assert page.inner_text("#pcCount") == "5 / 5"
+    page.keyboard.press("Control+z")
+    assert page.is_disabled("#pcApply")
+    page.click("#pcRedo")
+    page.click("#pcApply")
+    page.wait_for_selector("#colorStudio", state="hidden")
+    assert "5 COLORS" in page.inner_text("#bandTitle")
+    with page.expect_download() as saved:
+        page.click("#save")
+    project = json.loads(saved.value.path().read_bytes())
+    assert list(project["settings"]["regionPaints"].values()) == ["#a1b2c3"]
+    with page.expect_download() as pack:
+        page.click("#bundle")
+    with ZipFile(pack.value.path()) as z:
+        assert json.loads(z.read("design.forge.json")) == project
+        assert any("a1b2c3" in n.lower() for n in z.namelist())
+    page.goto(url)
+    page.click("#recovery summary")
+    page.locator("#draftList .row", has_text="Sprout").get_by_text("Resume").click()
+    page.wait_for_selector("#precision:enabled")
+    assert "5 COLORS" in page.inner_text("#bandTitle")
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.click("#precision")
+    assert page.evaluate(
+        "document.querySelector('#colorStudio').scrollWidth<=innerWidth"
+    )
+    page.click("#pcNext")
+    page.click("#pcCancel")
+    page.click("#restore")
+    page.wait_for_selector("#precision:enabled")
+    assert "4 COLORS" in page.inner_text("#bandTitle")
+    assert not errors, errors
+    print(
+        "Passed precision editing, fifth color, history, print kit, recovery and reset."
+    )
+
+
 if __name__ == "__main__":
     with studio() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -350,4 +448,8 @@ if __name__ == "__main__":
         )
         workshop(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         generator(browser.new_page(viewport={"width": 1360, "height": 860}), url)
+        precision(browser.new_page(viewport={"width": 1360, "height": 860}), url)
+        from tools.cut_smoke import exercise as exercise_cuts
+
+        exercise_cuts(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         browser.close()

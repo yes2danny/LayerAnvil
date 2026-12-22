@@ -8,6 +8,7 @@ import numpy as np
 from .contours import outlines
 from .flat import rounded
 from .paired import paired_figure
+from .precision import VECTOR_SPAN, partition
 from .sculpt import sculpt
 from .shapes import GLYPHS, Assembly, C, M, assemble, color, number, text_profile
 from .tracing import trace
@@ -182,7 +183,9 @@ def product(p):
     )
     vector = bool(inlay and source.get("contours") and p.get("useContours", True))
     if vector:
-        art, profiles = outlines(source["contours"], size)
+        art, profiles = outlines(source["contours"], VECTOR_SPAN)
+        if size != VECTOR_SPAN:
+            art = art.scale((size / VECTOR_SPAN, size / VECTOR_SPAN))
     else:
         profiles = trace(
             json.dumps(
@@ -200,12 +203,12 @@ def product(p):
         )
         art = profiles[0][0]
     base = backer(art, rim)
+    colors = [
+        color(overrides[i]) if i < len(overrides) and overrides[i] else tint
+        for i, (_, tint) in enumerate(profiles)
+    ]
     if p["border"] == "auto":
         # Reuse an existing dark filament where possible.
-        colors = [
-            color(overrides[i]) if i < len(overrides) and overrides[i] else tint
-            for i, (_, tint) in enumerate(profiles)
-        ]
         darkest = (
             colors[-1]
             if vector
@@ -296,36 +299,16 @@ def product(p):
         result.add(
             M.extrude(base, layer + 0.1).translate((0, 0, thickness - 0.1)), paint
         )
-        remaining = base
-        inks = {}
-        indices = {}
-        for i, (region, tint) in enumerate(profiles):
-            if i < len(overrides) and overrides[i]:
-                tint = color(overrides[i])
-            if i == 0 and engraving is not None:
-                region += engraving
-            if not vector and i + 1 < len(profiles):
-                region -= profiles[i + 1][0]
-            indices.setdefault(tint.lower(), []).append(i)
-            if tint.lower() == paint.lower():
-                continue
-            if not vector:
-                region = (
-                    region.offset(-0.10, quality=12)
-                    .offset(0.08, quality=12)
-                    .simplify(0.027)
-                )
-                region = C(
-                    [
-                        loop
-                        for part in region.decompose()
-                        if part.area() > 0.085
-                        for loop in part.to_polygons()
-                    ]
-                )
-            inks[tint.lower()] = inks.get(tint.lower(), C()) + region
-            remaining -= region
-        inks[paint.lower()] = remaining
+        inks, indices, changes, result.precision = partition(
+            base,
+            profiles,
+            colors,
+            paint,
+            p.get("regionPaints", {}),
+            engraving,
+            vector,
+            size,
+        )
         for tint, region in inks.items():
             if region.is_empty():
                 continue
@@ -336,10 +319,11 @@ def product(p):
                     "to_mm": round(thickness + layer, 3),
                     "color": tint,
                     "inks": indices.get(tint, []),
+                    "regionIds": changes.get(tint, []),
                     "backing": tint == paint.lower(),
                 }
             )
-        if p.get("undercoat") and kind != "magnet":
+        if p.get("undercoat") and kind != "magnet" and len(inks) > 1:
             # Keep the light material completely internal, including at the bore.
             # One buried part adds opacity without another full multicolor band.
             tint = max(inks, key=lambda value: sum(bytes.fromhex(value[1:])))
@@ -376,12 +360,10 @@ def product(p):
         result.contours = vector
         result.inlay = True
         return result
-    for i, (region, tint) in enumerate(profiles):
-        if i < len(overrides) and overrides[i]:
-            tint = color(overrides[i])
+    for i, (region, _) in enumerate(profiles):
         if i == 0 and engraving is not None:
             region += engraving
-        step(region, thickness + i * layer, thickness + (i + 1) * layer, tint)
+        step(region, thickness + i * layer, thickness + (i + 1) * layer, colors[i])
     if kind == "standee":
         # Upright on a printed foot with a full-width sill. Anchor even
         # pointed silhouettes by sinking the lower edge into the sill.

@@ -60,6 +60,15 @@
           ><a href="/generate?upload=1">Use an image, STL or project &#8599;</a>
         </div>
       </form>
+      <details id="recovery" hidden>
+        <summary>Recover recent work <span id="draftCount"></span></summary>
+        <p>
+          Latest drafts on this computer. Open a copy to continue or discard it
+          here. Save project keeps a separate file.
+        </p>
+        <div id="draftList"></div>
+        <p id="draftError" role="alert"></p>
+      </details>
       <div class="gallery-grid">
         <a href="/make#keychain"
           ><img src="keychain.png" alt="Rounded tag with raised lettering" />
@@ -124,7 +133,7 @@
     </div>
     <footer>
       <span>Local studio &nbsp; · &nbsp; No cloud processing</span
-      ><span>OPENFORGE &nbsp; 0.7.1 &nbsp; / &nbsp; 07B</span>
+      ><span>OPENFORGE &nbsp; 0.8.0 &nbsp; / &nbsp; 08A</span>
     </footer>
   </body>
 </html>
