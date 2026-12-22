@@ -16,6 +16,7 @@ def xml(node):
 
 def plate(parts, file):
     model = ET.Element("model", unit="millimeter", xmlns=CORE)
+    spacing = max(76, max(part.extents[1] for part in parts.values()) + 10)
     res, build = add(model, "resources"), add(model, "build")
     for index, (name, mesh) in enumerate(parts.items(), 1):
         obj = add(res, "object", id=str(index), type="model", name=name)
@@ -29,7 +30,7 @@ def plate(parts, file):
             build,
             "item",
             objectid=str(index),
-            transform=IDENTITY + f"{90 + 76 * (index - 1)} 128 0",
+            transform=IDENTITY + f"{128 + spacing * (index - 1.5)} 128 0",
         )
     types = ET.Element(
         "Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types"

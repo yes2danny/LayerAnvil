@@ -1,0 +1,90 @@
+"""Run from a clean Windows Python 3.12 environment with PyInstaller installed."""
+
+import shutil
+import subprocess
+import sys
+from importlib.metadata import distribution
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def bundle():
+    if sys.platform != "win32":
+        raise SystemExit("Run this script on Windows.")
+    target = ROOT / "output"
+    target.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=target) as temp:
+        args = [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--name",
+            "OpenForge",
+            "--onedir",
+            "--noupx",
+            "--console",
+            "--icon",
+            "NONE",
+            "--log-level",
+            "WARN",
+            "--distpath",
+            temp,
+            "--workpath",
+            str(Path(temp) / "work"),
+            "--specpath",
+            temp,
+            "--paths",
+            str(ROOT),
+            "--collect-data",
+            "trimesh",
+        ]
+        for source, dest in [
+            ("forge/web", "forge/web"),
+            ("docs/PRINT.md", "docs"),
+            ("LICENSE", "."),
+            ("LICENSES", "LICENSES"),
+        ]:
+            args += ["--add-data", f"{ROOT / source};{dest}"]
+        subprocess.run(
+            [*args, str(ROOT / "tools" / "portable_entry.py")], cwd=ROOT, check=True
+        )
+        output = Path(temp) / "OpenForge"
+        for file in ("LICENSE", "README.md"):
+            shutil.copyfile(ROOT / file, output / file)
+        shutil.copytree(ROOT / "LICENSES", output / "LICENSES")
+        licenses = output / "ThirdParty"
+        licenses.mkdir()
+        shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")
+        for name in (
+            "manifold3d",
+            "trimesh",
+            "numpy",
+            "packaging",
+            "pyinstaller",
+            "setuptools",
+        ):
+            dist = distribution(name)
+            for f in dist.files or ():
+                if "licenses" in f.parts:
+                    file = (
+                        licenses
+                        / (name + "-" + dist.version)
+                        / Path(*f.parts[f.parts.index("licenses") + 1 :])
+                    )
+                    file.parent.mkdir(exist_ok=True, parents=True)
+                    shutil.copyfile(dist.locate_file(f), file)
+        (output / "START.txt").write_text(
+            "Extract the entire folder and run OpenForge.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
+            encoding="utf8",
+        )
+        print(
+            shutil.make_archive(
+                str(target / "OpenForge-Windows-x64"), "zip", temp, "OpenForge"
+            )
+        )
+
+
+if __name__ == "__main__":
+    bundle()

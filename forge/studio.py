@@ -2,41 +2,70 @@
 
 import base64
 import json
+import os
 import webbrowser
+from dataclasses import asdict
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .build import build
-from .maze import LEVELS, generate
+from .build import build_project
+from .project import Project
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
+ASSETS = {
+    "/": "index.html",
+    "/app.js": "app.js",
+    "/style.css": "style.css",
+    "/viewer.js": "viewer.js",
+    "/route.js": "route.js",
+}
 
 
-def render_request(data):
-    seed, level, gap = data["seed"], data["level"], data["gap"]
-    if type(seed) is not int or not 0 <= seed <= 999999999 or level not in LEVELS:
-        raise ValueError("Choose a seed from 0 to 999999999 and a listed difficulty.")
-    if type(gap) not in (float, int) or not 0.25 <= gap <= 0.55:
-        raise ValueError("Choose a clearance from 0.25 to 0.55 mm.")
+build_lock = Lock()
+EXPORTS = {
+    "/kit": ("application/zip", None),
+    "/fit": ("model/3mf", "01-fit.3mf"),
+    "/box": ("model/3mf", "02-orbit.3mf"),
+    "/card": ("text/html; charset=utf-8", "SPOILER.html"),
+}
 
-    def encode(blob):
-        return base64.b64encode(blob).decode("ascii")
 
+@lru_cache(maxsize=4)
+def compile_project(project):
     with TemporaryDirectory() as folder:
-        report = build(folder, seed, level, gap)
-        result = {"report": report, "path": generate(seed, level).path}
+        report = build_project(folder, project)
+        maze = project.maze()
+        result = {
+            "report": report,
+            "project": asdict(project),
+            "path": maze.path,
+            "edges": maze.edges,
+            "rows": maze.rows,
+        }
+        files = {f.name: f.read_bytes() for f in Path(folder).iterdir()}
         for key in ("core", "lid"):
-            result[key] = encode((Path(folder) / f"02-orbit-{key}.stl").read_bytes())
+            result[key] = base64.b64encode(files[f"02-orbit-{key}.stl"]).decode("ascii")
+        return json.dumps(result).encode(), files
+
+
+def render_request(data, endpoint="/build"):
+    project = Project.load(data)
+    with build_lock:
+        preview, files = compile_project(project)
+    if endpoint == "/build":
+        return preview
+    if endpoint == "/kit":
         stream = BytesIO()
-        with ZipFile(stream, "w", ZIP_DEFLATED) as archive:
-            for f in Path(folder).iterdir():
-                archive.write(f, f.name)
-        result["kit"] = encode(stream.getvalue())
-        return json.dumps(result).encode()
+        with ZipFile(stream, "w", ZIP_DEFLATED) as z:
+            for name, content in files.items():
+                z.writestr(name, content)
+        return stream.getvalue()
+    return files[EXPORTS[endpoint][1]]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -65,26 +94,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (
-            self.path != "/build"
+            self.path not in ("/build", *EXPORTS)
             or self.headers.get("Origin") != self.server.url
             or self.headers.get_content_type() != "application/json"
         ):
             return self.send_error(403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 1024:
+            if not 0 < length <= 8192:
                 return self.send_error(400)
-            result = render_request(json.loads(self.rfile.read(length)))
+            result = render_request(json.loads(self.rfile.read(length)), self.path)
         except (ValueError, TypeError, KeyError, RuntimeError) as exc:
-            return self.send_error(400, str(exc))
-        self.respond(result, "application/json")
+            self.send_response(400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(str(exc).encode())
+            return
+        self.respond(
+            result,
+            "application/json" if self.path == "/build" else EXPORTS[self.path][0],
+        )
 
 
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.url = f"http://127.0.0.1:{server.server_port}"
-        print("OpenForge at", server.url, "• Ctrl+C to stop", flush=True)
-        webbrowser.open(server.url)
+        print("OpenForge at", server.url, "- Ctrl+C to stop", flush=True)
+        if not os.environ.get("OPENFORGE_NO_BROWSER"):
+            webbrowser.open(server.url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

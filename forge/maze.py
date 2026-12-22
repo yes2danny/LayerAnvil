@@ -53,8 +53,36 @@ class Maze:
     path: list[Cell]
 
 
-def generate(seed=847291, level="classic"):
+def validate_route(path, rows):
+    """Normalize a user-drawn simple path before attempting to fill branches."""
+    if not isinstance(path, (list, tuple)) or not 2 <= len(path) <= COLS * rows:
+        raise ValueError("Draw a complete route from the start to the exit.")
+    cells = []
+    for point in path:
+        if (
+            not isinstance(point, (list, tuple))
+            or len(point) != 2
+            or any(type(i) is not int for i in point)
+        ):
+            raise ValueError("Route points need two integer coordinates.")
+        x, y = point
+        if not (0 <= x < COLS and 0 <= y < rows):
+            raise ValueError("Route outside the maze.")
+        if (x, y) in cells:
+            raise ValueError("A route cannot revisit a cell.")
+        if cells and abs(cells[-1][0] - x) + abs(cells[-1][1] - y) != 1:
+            raise ValueError("Move one cell horizontally or vertically.")
+        cells.append((x, y))
+    if cells[:2] != [(0, 0), (1, 0)] or cells[-2:] != [(1, rows - 1), (0, rows - 1)]:
+        raise ValueError(
+            "Leave the start to the right and enter the exit from the right."
+        )
+    return cells
+
+
+def generate(seed=847291, level="classic", route=None):
     rows, low, high, drops = LEVELS[level]
+    forced = validate_route(route, rows) if route is not None else []
     rng = Random(seed)
     goal = (0, rows - 1)
     # Both terminal cells must be approached from the side. A pull alone
@@ -73,13 +101,22 @@ def generate(seed=847291, level="classic"):
                 a = parent[a]
             return a
 
+        # Contract the entire requested path before adding random branches.
+        # Kruskal will then reject any edge that would make a shortcut.
         edges = []
+        for a, b in pairwise(forced):
+            parent[b] = forced[0]
+            edges.append(tuple(sorted((a, b))))
         for a, b in candidates:
             u, v = root(a), root(b)
             if u != v:
                 edges.append((a, b))
                 parent[u] = v
         path = solution(edges, goal)
+        if forced:
+            if path != forced:
+                raise RuntimeError("Generated tree failed the route check.")
+            return Maze(rows, sorted(edges), path)
         moves = runs(path)
         if low <= len(moves) <= high and sum(n for x, y, n in moves if y < 0) >= drops:
             return Maze(rows, sorted(edges), path)

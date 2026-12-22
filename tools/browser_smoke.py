@@ -1,0 +1,153 @@
+"""Optional end-to-end test. Run python -m tools.browser_smoke with Playwright and Chrome."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Thread
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright
+
+
+@contextmanager
+def studio():
+    if len(sys.argv) == 2:
+        # Use a separate directory, with no source or working Python on PATH.
+        with tempfile.TemporaryDirectory() as root:
+            with ZipFile(sys.argv[1]) as bundle:
+                bundle.extractall(root)
+            exe = Path(root) / "OpenForge" / "OpenForge.exe"
+            with subprocess.Popen(
+                [str(exe)],
+                cwd=root,
+                env={
+                    **os.environ,
+                    "OPENFORGE_NO_BROWSER": "1",
+                    "PATH": os.environ["SystemRoot"] + "\\System32",
+                },
+                stdout=subprocess.PIPE,
+                text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            ) as process:
+                try:
+                    line = process.stdout.readline()
+                    if not line.startswith("OpenForge at "):
+                        raise RuntimeError("Portable app failed to start")
+                    yield line.split()[2]
+                finally:
+                    process.terminate()
+                    process.wait(timeout=10)
+    else:
+        from forge.studio import Handler, ThreadingHTTPServer
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            server.url = f"http://127.0.0.1:{server.server_port}"
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                yield server.url
+            finally:
+                server.shutdown()
+
+
+def exercise(page, url):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(url)
+    page.wait_for_selector("#export:enabled")
+    assert not page.is_visible("#status"), page.inner_text("#status")
+    page.click("[data-mode=play]")
+    page.keyboard.press("ArrowUp")
+    assert "Blocked" in page.inner_text("#feedback")
+    page.click("#hint")
+    assert "Counterclockwise" in page.inner_text("#feedback")
+    page.click("#reveal")
+    assert page.is_visible("#playMap")
+    page.click("#ghost")
+    page.keyboard.press("ArrowRight")
+    assert "Tick 1 " in page.inner_text("#position")
+    page.click("#undo")
+    assert "Tick 0 " in page.inner_text("#position")
+    page.click("[data-mode=parts]")
+    page.select_option("#level", "mini")
+    page.select_option("#finish", "solar")
+    page.select_option("#diameter", "54")
+    page.fill("#initials", "OF")
+    assert page.is_disabled("#export")
+    page.click("#edit")
+    bounds = page.locator("#grid").bounding_box()
+
+    def drag(x, y):
+        page.mouse.move(
+            bounds["x"] + bounds["width"] * (30 + x * 48) / 492,
+            bounds["y"] + bounds["height"] * (30 + (3 - y) * 48) / 204,
+        )
+
+    drag(0, 0)
+    page.mouse.down()
+    drag(1, 0)
+    drag(1, 3)
+    drag(2, 3)
+    page.mouse.up()
+    assert page.is_disabled("#finishPath")
+    assert "No way" in page.inner_text("#drawHelp")
+    page.click("#back")
+    page.click("#finishPath")
+    assert page.is_enabled("#apply")
+    page.click("#apply")
+    page.wait_for_selector("#export:enabled")
+    assert page.inner_text("#moves") == "3 moves"
+    code = page.inner_text("#code")
+
+    with page.expect_download() as data:
+        page.click("#save")
+    project = data.value.path().read_bytes()
+    assert len(json.loads(project)["route"]) == 6
+    page.click("#export")
+    with page.expect_download() as pack:
+        page.click("[data-export=kit]")
+    with ZipFile(pack.value.path()) as archive:
+        assert not archive.testzip()
+        assert json.loads(archive.read("design.orbit.json")) == json.loads(project)
+        assert archive.read("SPOILER.html").startswith(b"<!doctype")
+    page.keyboard.press("Escape")
+    page.reload()
+    page.wait_for_selector("#export:enabled")
+    page.set_input_files(
+        "#file",
+        {"name": "saved.orbit.json", "mimeType": "application/json", "buffer": project},
+    )
+    page.wait_for_function(
+        "code=>document.getElementById('code').textContent===code", arg=code
+    )
+    page.click("[data-mode=play]")
+    for key in ("Right", "Up", "Up", "Up", "Left", "Up"):
+        page.keyboard.press("Arrow" + key)
+    assert "Solved in 6 steps" in page.inner_text("#feedback")
+    page.click("[data-mode=guide]")
+    page.click("#closing")
+    page.click("#auto")
+    page.get_by_text("Locked · Marks aligned").wait_for(timeout=10000)
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert not errors, errors
+    print(
+        "Passed generation, map, stops, hints, undo, editor, ZIP, project round trip, solve, assembly and mobile width."
+    )
+
+
+if __name__ == "__main__":
+    with studio() as url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            channel="chrome", headless=True, args=["--enable-unsafe-swiftshader"]
+        )
+        exercise(
+            browser.new_page(
+                viewport={"width": 1360, "height": 850}, reduced_motion="reduce"
+            ),
+            url,
+        )
+        browser.close()

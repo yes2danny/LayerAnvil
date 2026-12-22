@@ -6,11 +6,10 @@ import manifold3d as m
 import numpy as np
 import trimesh
 
+from .lettering import GLYPHS, engrave
 from .maze import ANGLE, COLS, PITCH, Maze
+from .project import FINISHES, SIZES
 
-R = 29.5
-OUT = 33.0
-BORE = 24.0
 DEPTH = 3.0
 ROOF = 3.4
 HALF = 6.0  # degrees
@@ -39,9 +38,29 @@ class Design:
     maze: Maze
     gap: float = 0.35
 
+    diameter: int = 66
+    finish: str = "orbit"
+    initials: str = ""
+
     def __post_init__(self):
+        if self.diameter not in SIZES or self.finish not in FINISHES:
+            raise ValueError("Invalid diameter or finish")
+        if len(self.initials) > 3 or any(c not in GLYPHS for c in self.initials):
+            raise ValueError("Invalid mark")
         if not 0.25 <= self.gap <= 0.55:
             raise ValueError("Choose radial clearance from 0.25 to 0.55 mm")
+
+    @property
+    def outer(self):
+        return self.diameter / 2
+
+    @property
+    def radius(self):
+        return self.outer - 3.5
+
+    @property
+    def bore(self):
+        return self.radius - 5.5
 
     @property
     def sample(self):
@@ -66,6 +85,7 @@ class Design:
     def groove(self, a, b):
         # Slope the ceiling up toward the surface. The horizontal run and
         # vertical shaft have identical end profiles, even at a T junction.
+        R = self.radius
         x, y = a
         u, v = b
         floor = self.zero + y * PITCH - 1.4 - self.gap - 0.1
@@ -82,6 +102,7 @@ class Design:
         )
 
     def core(self):
+        OUT, R, BORE = self.outer, self.radius, self.bore
         inner = BORE if self.sample else 0
         base = self.base
         h = self.height
@@ -114,9 +135,10 @@ class Design:
     def pins(self, start=0, sweep=0, lift=0, travel=0):
         # The cover prints upside down. The 45 degree pin face grows
         # inward from the shell and nests under the groove ceiling.
+        R = self.radius
         z = self.zero + lift
         tip = R - DEPTH + self.gap + 0.35
-        width = HALF - (self.gap + 0.16) * 2.1
+        width = HALF - (self.gap + 0.16) * 2.1 * (26.5 / (R - DEPTH))
         return twin(
             sector(
                 [
@@ -131,6 +153,7 @@ class Design:
         )
 
     def lid(self):
+        OUT, R = self.outer, self.radius
         lo, hi, r = self.base + 0.6, self.top, R + self.gap
         profile = [
             (r + 0.45, lo),
@@ -148,7 +171,20 @@ class Design:
         cuts = [band(OUT - 1.1, OUT + 1, lo - 1, lo + 4, -2.6, 5.2)]
         if not self.sample:
             # Chamfered, recessed grip facets around the barrel.
-            for i in range(2 * COLS):
+            if self.finish == "plain":
+                for z in (lo + 7, hi - 6):
+                    cuts.append(
+                        sector(
+                            [
+                                (OUT - 0.6, z),
+                                (OUT + 0.6, z - 1.2),
+                                (OUT + 0.6, z + 2.4),
+                                (OUT - 0.6, z + 1.2),
+                            ]
+                        )
+                    )
+            count = {"orbit": 20, "solar": 30, "plain": 0}[self.finish]
+            for i in range(count):
                 cuts.append(
                     sector(
                         [
@@ -157,22 +193,37 @@ class Design:
                             (OUT + 1, hi - 2.15),
                             (OUT - 0.85, hi - 4),
                         ],
-                        i * ANGLE + 3,
-                        12,
+                        (i + 1 / 6) * 360 / count,
+                        240 / count,
                     )
                 )
-            # Narrow interrupted arcs on the build face bridge over 1.4 mm.
-            for i, radius in enumerate((5, 10, 15, 20, 25)):
-                for phase in (0, 180):
-                    cuts.append(
-                        band(
-                            radius - 0.7,
-                            radius + 0.7,
-                            hi - 0.6,
-                            hi + 1,
-                            phase + 39 * i,
-                            150,
+            # Preserve the printable wall and channel depths across sizes.
+            # Artwork lives only in the first three layers of the cap.
+            if self.initials:
+                cuts.append(engrave(self.initials, hi))
+            if self.finish == "orbit":
+                for i, radius in enumerate(range(5, int(OUT - 3), 5)):
+                    if self.initials and radius < 15:
+                        continue
+                    for phase in (0, 180):
+                        cuts.append(
+                            band(
+                                radius - 0.7,
+                                radius + 0.7,
+                                hi - 0.6,
+                                hi + 1,
+                                phase + 39 * i,
+                                150,
+                            )
                         )
+            elif self.finish == "solar":
+                cuts.append(band(13, 14.2, hi - 0.6, hi + 1, 0, 360))
+                for i in range(36):
+                    length = OUT - 19 - (i % 3) * 1.6
+                    cuts.append(
+                        M.cube((length, 1.2, 1.6), center=True)
+                        .translate((16 + length / 2, 0, hi + 0.2))
+                        .rotate((0, 0, i * 10))
                     )
         return cut(shell, cuts)
 
