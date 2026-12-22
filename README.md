@@ -1,18 +1,35 @@
 # OpenForge
 
-Draw a maze or pick a seed, play it in 3D, then print a prototype. **Orbit** is a cylindrical vault with two internal pins. Twist, lift and occasionally backtrack to guide both pins through a hidden maze. No fasteners, magnets, glue, AI model or account required.
+Design printable objects locally in a browser. Build with solid shapes, personalize a keychain, turn art into a relief, sculpt a collectible from editable parts or generate a mechanical puzzle. No account, cloud processing or model download is required.
 
-![CAD render of the two Orbit parts and two fit rings](docs/orbit.png)
+[Download OpenForge 0.3.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.3.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.3.0)
 
-**v0.2.0 · Physical testing pending.** The render shows the exported geometry. One filament is enough.
+Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
-[Download the portable Windows x64 studio](https://github.com/yes2danny/OpenForge/releases/download/v0.2.0/OpenForge-Windows-x64.zip) · [Get the smaller Solar print kit](https://github.com/yes2danny/OpenForge/releases/download/v0.2.0/Orbit-Solar-54.zip)
+![The OpenForge gallery with five design tools and an STL import option](docs/gallery.png)
 
-Extract the entire Windows ZIP and run **OpenForge.exe**. Keep the console open while using the local browser app. The portable build is unsigned and includes its own Python runtime. Source installation instructions are below.
+## Start a project
+
+| Tool | Try this |
+| --- | --- |
+| Keychains | Enter a name (1–14 uppercase Latin letters, digits or spaces). Choose a framed, capsule or contour tag, raised or recessed letters and a 3–7 mm hole. |
+| Creature studio | Mix ear shapes, crowns and expressions. Choose a height from 35 to 135 mm. Select **Edit individual shapes** for independent control of every feature. Undo returns to the preset. |
+| Image relief | Import a PNG, JPEG or WebP. The studio samples a grayscale height map up to 160 pixels on the long side. Dark areas rise by default. Pick continuous relief, stepped heights or a two-tone stamp. The back is flat. |
+| Shape editor | Select a part on the model or in the list. Add, reorder, copy, resize, move or rotate shapes. Use text for an inscription. **Solid** adds material. **Cut** removes it from everything earlier in the list. |
+| Remix a model | Import a closed STL (up to 8 MiB and 160,000 triangles). Units are mm. Models larger than 200 mm scale down on import. Link axes for proportional resizing. |
+| Orbit puzzles | Generate a maze, draw a route, try to open the box and export the matching fit rings and solution. |
+
+**Save project** preserves an editable .forge.json file (.orbit.json for puzzles). Use **Open project** on the gallery to resume. Save before leaving the editor. Art projects include sampled artwork, and imported shapes include their STL. Check the contents before sharing.
+
+**Export model** saves STL, geometry-only 3MF or a ZIP with both meshes, project, checks and print notes. The non-puzzle tools target one closed solid, up to 64 shape operations, 250,000 output triangles, 220 mm per axis and a 12 MB project. Each model is centered and placed on the bed. Preview colors distinguish faces. Choose materials in your slicer. Check overhangs and supports, especially under chins, arms and ears. Mesh checks cannot establish durability, bed adhesion or physical fit.
+
+To rebuild a saved project from source run `python -m forge --project my-design.forge.json`. Use `--out` for a dedicated output folder.
+
+## Orbit puzzle guide
+
+**Orbit** is a cylindrical vault with two internal pins. Twist, lift and occasionally backtrack through the hidden maze. No glue or hardware required.
 
 ![Orbit's editable model and generated dimensions](docs/studio.png)
-
-## Design and test
 
 1. **Generate.** Pick a seed, level count, diameter (54, 66 or 84 mm), finish and clearance. Optionally engrave up to three letters or digits. Diameter changes the bore while preserving wall and track depth. The fit rings update too.
 2. **Draw route.** Trace an opening path from S to E with the mouse, touch or arrow keys. Backtrack to erase. Finish completes the shortest legal continuation. Use current copies the displayed solution for editing. After building, Shuffle preserves the drawn route and regenerates the branches. Use random releases the route and enables difficulty selection again.
@@ -52,7 +69,7 @@ python -m pip install -r requirements.txt
 python -m forge.studio
 ```
 
-The studio serves only on loopback. It keeps the four most recent builds in memory during the session. Save before closing. Set OPENFORGE_NO_BROWSER=1 to launch without opening a tab.
+The studio serves only on loopback. It caches up to four Orbit builds and three other designs in memory during the session. Save before closing. Set OPENFORGE_NO_BROWSER=1 to launch without opening a tab.
 
 For a scriptable build, run the generator directly.
 
@@ -76,7 +93,7 @@ A hand-drawn path overrides the move target for its level count. The generator c
 
 The core tests need only requirements.txt. To exercise a complete browser session, install Playwright in a separate test environment with the project dependencies and Chrome available. Run `python -m tools.browser_smoke`. To build the portable package, run `python tools/windows.py` in a clean Windows x64 Python 3.12 environment with requirements.txt and PyInstaller 6.22.3. Test the extracted build with `python -m tools.browser_smoke output/OpenForge-Windows-x64.zip` from the test environment.
 
-## Mechanism and validation
+## Orbit mechanism and validation
 
 - [Maze](forge/maze.py) uses randomized Kruskal spanning trees on ten angular columns. Breadth-first search finds the unique simple route. Rejection sampling selects for move count and backtracking. One cell spans 18° or 9 mm. A seam separates the two identical half-cylinder tracks.
 - [CAD](forge/cad.py) revolves sloped channel profiles and subtracts them from the cup. Mirrored-position pins project from the sleeve wall. The lid flips for printing to grow the pins inward at 45°. The fit rings preserve the mating diameters.

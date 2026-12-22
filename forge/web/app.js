@@ -504,4 +504,6 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-generate(input());
+const pending = sessionStorage.getItem("orbit");
+sessionStorage.removeItem("orbit");
+generate(pending ? JSON.parse(pending) : input());

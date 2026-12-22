@@ -56,7 +56,7 @@ def studio():
 def exercise(page, url):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(url)
+    page.goto(url + "/orbit")
     page.wait_for_selector("#export:enabled")
     assert not page.is_visible("#status"), page.inner_text("#status")
     page.click("[data-mode=play]")
@@ -139,6 +139,100 @@ def exercise(page, url):
     )
 
 
+def workshop(page, url):
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.set_default_timeout(12000)
+
+    def ready():
+        page.wait_for_selector("#export:enabled")
+        assert page.is_hidden("#error")
+        assert page.is_hidden("#status")
+
+    def open_tool(kind):
+        page.goto(url)
+        page.click(f'a[href="/make#{kind}"]')
+
+    open_tool("keychain")
+    ready()
+    page.fill("#field-text", "HELLO")
+    page.select_option("#field-style", "outline")
+    ready()
+    with page.expect_download() as save:
+        page.click("#save")
+    with page.expect_download() as kit:
+        page.click("#export")
+        page.click('[data-format="bundle"]')
+    with ZipFile(kit.value.path()) as archive:
+        stl = archive.read("keychain.stl")
+        assert json.loads(archive.read("design.forge.json")) == json.loads(
+            save.value.path().read_bytes()
+        )
+    page.goto(url)
+    page.set_input_files(
+        "#file",
+        {
+            "name": "test.forge.json",
+            "mimeType": "application/json",
+            "buffer": save.value.path().read_bytes(),
+        },
+    )
+    ready()
+    assert page.input_value("#field-text") == "HELLO"
+    open_tool("import")
+    page.set_input_files(
+        "#stl", {"name": "tag.stl", "mimeType": "model/stl", "buffer": stl}
+    )
+    ready()
+    assert "tag.stl" in page.inner_text("#list")
+    assert page.is_checked("#proportions")
+    page.fill("#field-size2", "6")
+    ready()
+    assert page.inner_text("#height") == "6 mm"
+    page.click("#undo")
+    ready()
+    assert page.inner_text("#height") == "4 mm"
+    page.click("#redo")
+    ready()
+    assert page.inner_text("#height") == "6 mm"
+    open_tool("creature")
+    ready()
+    page.select_option("#field-ears", "round")
+    page.click("#expand:enabled")
+    ready()
+    page.click("#front")
+    page.locator("canvas").click()
+    assert page.input_value("#list") != "0"
+    page.click("#undo")
+    ready()
+    assert page.inner_text("#name") == "Creature studio"
+    open_tool("builder")
+    ready()
+    page.get_by_text("New blank").click()
+    page.select_option("#primitive", "box")
+    page.get_by_text("+ Add", exact=True).click()
+    ready()
+    page.select_option("#primitive", "cylinder")
+    page.get_by_text("+ Add", exact=True).click()
+    page.fill("#field-size0", "8")
+    page.fill("#field-size1", "8")
+    page.fill("#field-size2", "30")
+    page.get_by_text("Cut", exact=True).click()
+    ready()
+    assert float(page.inner_text("#volume").split()[0]) < 9.68
+    open_tool("relief")
+    ready()
+    page.set_input_files("#image", str(Path("forge/web/keychain.png").resolve()))
+    page.select_option("#field-tone", "stamp")
+    ready()
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert not errors, errors
+    print(
+        "Passed editable keychain, project transfer, STL round trip, resize, undo, redo, face selection, cuts, image import and mobile checks."
+    )
+
+
 if __name__ == "__main__":
     with studio() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -150,4 +244,5 @@ if __name__ == "__main__":
             ),
             url,
         )
+        workshop(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         browser.close()

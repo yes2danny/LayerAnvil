@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenForge · Design studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="makers.css" />
+    <script type="module" src="home.js"></script>
+  </head>
+  <body class="gallery">
+    <header>
+      <div class="brand">
+        <svg
+          width="36"
+          height="36"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.6"
+        >
+          <path
+            d="M20 37 5 28V12L20 3l15 9v16l-9 5V16l-6-3-6 3v7l6 3v-7"
+          /></svg
+        >OpenForge
+      </div>
+      <span class="context">Design studio</span>
+      <div class="row actions">
+        <input type="file" id="file" accept=".json" hidden /><button
+          class="primary"
+          id="open"
+        >
+          Open project ↗
+        </button>
+      </div>
+    </header>
+    <div class="library">
+      <div class="eyebrow">WORKSPACE &nbsp; / &nbsp; 01</div>
+      <h1>What will you make?</h1>
+      <p>Choose a starting point. Everything runs on this computer.</p>
+      <div class="gallery-grid">
+        <a href="/make#keychain"
+          ><img src="keychain.png" alt="Rounded tag with raised lettering" />
+          <div>
+            <h2>Keychains</h2>
+            <p>Names, tags and bag charms</p>
+          </div></a
+        >
+        <a href="/make#creature"
+          ><img src="creature.png" alt="Small creature with green leaves" />
+          <div>
+            <h2>Creature studio</h2>
+            <p>Collectible figures with editable features</p>
+          </div></a
+        >
+        <a href="/make#relief"
+          ><img src="relief.png" alt="Mountain landscape in relief" />
+          <div>
+            <h2>Image relief</h2>
+            <p>Turn a drawing or photo into a raised tile</p>
+          </div></a
+        >
+        <a href="/make#builder"
+          ><img
+            src="builder.png"
+            alt="Holder made with solid and cut operations"
+          />
+          <div>
+            <h2>Shape editor</h2>
+            <p>Build from scratch with solids and cuts</p>
+          </div></a
+        >
+        <a href="/orbit"
+          ><img src="orbit.png" alt="Puzzle with matching lid and maze" />
+          <div>
+            <h2>Orbit puzzles</h2>
+            <p>Draw, play and print a mechanical maze</p>
+          </div></a
+        >
+        <a href="/make#import" class="import"
+          ><div class="upload">
+            <svg
+              viewBox="0 0 80 80"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M13 27 40 13 67 27 67 55 40 69 13 55Z M13 27 40 41 67 27 M40 41V69"
+              />
+              <path d="M40 34V5M31 14 40 5 49 14" stroke-width="4" /></svg
+            ><span>STL</span>
+          </div>
+          <div>
+            <h2>Remix a model</h2>
+            <p>Bring an existing STL into the shape editor</p>
+          </div></a
+        >
+      </div>
+      <p id="message" role="alert"></p>
+    </div>
+    <footer>
+      <span>Local studio &nbsp; · &nbsp; No cloud processing</span
+      ><span>OPENFORGE &nbsp; 0.3.0 &nbsp; / &nbsp; 03A</span>
+    </footer>
+  </body>
+</html>

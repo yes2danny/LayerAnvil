@@ -21,9 +21,10 @@ void main(){
 const fragment = `
 precision highp float;
 varying vec3 n, p;
-uniform float flip, radius, ghost, height, bore;
+uniform float flip, radius, ghost, height, bore, style;
 uniform vec3 tint;
 void main(){
+  if(style==3.){gl_FragColor=vec4(tint,1.);return;}
   float radial=length(p.xy);
   bool cap=flip<0.;
   bool pin=cap && radial<radius-3.5 && p.z>height-16.;
@@ -36,7 +37,9 @@ void main(){
   float edge=pow(1.-max(0.,N.z),4.);
   float spec=pow(max(0.,dot(N,normalize(light+vec3(0.,0.,1.)))),28.);
   float ao=1.;
-  if(cap){
+  if(style>0.){
+    ao=.85+.15*smoothstep(0.,height*.32,p.z);
+  } else if(cap){
     if(p.z<1.)ao-=.45*smoothstep(.02,.58,p.z);
     else ao-=.21*smoothstep(0.,.86,radius-radial);
   } else {
@@ -45,7 +48,9 @@ void main(){
     else if (p.z>7.22)ao-=.40*smoothstep(0.,3.,d)*smoothstep(bore+.15,bore+1.,radial);
     else ao-=.22*smoothstep(.1,1.,radius-radial);
   }
-  vec3 col=tint*(.43+.53*key+.23*fill+.08*N.y)*ao;
+  vec3 albedo=tint;
+  if(style==2.)albedo=mix(tint,vec3(.98,.83,.54),smoothstep(bore,height,p.z));
+  vec3 col=albedo*(.43+.53*key+.23*fill+.08*N.y)*ao;
   col+=vec3(.107*spec+.08*edge+.03*key);
   if(ghost==1.)col=vec3(.95,.09,.02)*(.85+.24*key);
   float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.545);
@@ -101,10 +106,36 @@ export class Viewer {
     this.shadows = shadows;
     this.gl = canvas.getContext("webgl", { antialias: true, alpha: true });
     this.reset();
-    let drag;
+    let drag, start;
     canvas.onpointerdown = (e) => {
+      start = [e.clientX, e.clientY];
       canvas.setPointerCapture(e.pointerId);
       drag = [e.clientX, e.clientY];
+    };
+    canvas.onpointerup = (e) => {
+      if (
+        !start ||
+        !this.onSelect ||
+        this.model?.report.kind !== "builder" ||
+        Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4
+      )
+        return;
+      const gl = this.gl,
+        r = canvas.getBoundingClientRect(),
+        pixel = new Uint8Array(4);
+      // Render a temporary layer-index buffer using the exact current camera.
+      this.draw({ picking: true });
+      gl.readPixels(
+        Math.floor(((e.clientX - r.left) * canvas.width) / r.width),
+        Math.floor(((r.bottom - e.clientY) * canvas.height) / r.height),
+        1,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixel,
+      );
+      this.draw({ picking: false });
+      if (pixel[0] && pixel[3] === 255) this.onSelect(pixel[0] - 1);
     };
     canvas.onlostpointercapture = () => (drag = null);
     canvas.onpointermove = (e) => {
@@ -132,6 +163,14 @@ export class Viewer {
   }
   reset(top = false) {
     this.zoom = 1;
+    if (this.model?.model) {
+      const kind = this.model.report.kind;
+      const flat = ["keychain", "relief"].includes(kind);
+      this.az = -Math.PI / 2 + (top ? 0 : flat ? 0.16 : 0.42);
+      this.tilt = top ? Math.PI / 2 : flat ? 1.0 : 0.32;
+      this.draw();
+      return;
+    }
     this.az = top ? 0 : -0.51;
     this.tilt = top ? 1.57 : 0.53;
     this.draw();
@@ -143,6 +182,7 @@ export class Viewer {
       const prog = program(gl);
       this.locations = Object.fromEntries(
         [
+          "style",
           "tint",
           "scale",
           "shift",
@@ -167,7 +207,9 @@ export class Viewer {
       );
     }
     this.parts?.forEach((p) => gl.deleteBuffer(p.buffer));
-    this.parts = [upload(gl, data.core), upload(gl, data.lid)];
+    this.parts = data.model
+      ? [upload(gl, data.model)]
+      : [upload(gl, data.core), upload(gl, data.lid)];
     this.model = data;
     this.draw();
     return true;
@@ -199,6 +241,8 @@ export class Viewer {
     }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (model.model) return this.drawSingle(w, h, dpi);
+    gl.uniform1f(u.style, 0);
     const offset = split ? D * 0.61 : 0;
     const extent = H + (split ? 0 : lift);
     const px =
@@ -244,5 +288,54 @@ export class Viewer {
         height: D * unit * Math.max(0.19, Math.sin(tilt)) + "px",
       });
     }
+  }
+
+  drawSingle(w, h, dpi) {
+    const { gl, model, zoom, az, tilt, locations: u } = this;
+    const [x, y, z] = model.report.dimensions;
+    const px =
+      zoom *
+      Math.min(w / (Math.max(x, y) * 1.34), h / (Math.hypot(z, y) * 1.37));
+    gl.uniform2f(u.scale, (2 * px) / w, (2 * px) / h);
+    gl.uniform1f(
+      u.style,
+      this.picking ? 3 : model.report.kind === "relief" && !this.mono ? 2 : 1,
+    );
+    gl.uniform1f(u.bore, model.base || 0);
+    gl.uniform1f(u.height, z);
+    gl.uniform1f(u.radius, 0);
+    gl.uniform1f(u.flip, 1);
+    gl.uniform1f(u.ghost, 0);
+    gl.uniform3f(u.view, az, tilt, 0);
+    gl.uniform3f(u.shift, 0, 0, -z / 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.parts[0].buffer);
+    this.attrs.forEach((idx, k) => {
+      gl.enableVertexAttribArray(idx);
+      gl.vertexAttribPointer(idx, 3, gl.FLOAT, false, 24, k * 12);
+    });
+    let first = 0;
+    for (const [end, value, layer] of model.colors) {
+      const tint = this.mono ? "#ccd6db" : value;
+      if (this.picking) gl.uniform3f(u.tint, (layer + 1) / 255, 0, 0);
+      else
+        gl.uniform3fv(
+          u.tint,
+          [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255),
+        );
+      gl.drawArrays(gl.TRIANGLES, first * 3, (end - first) * 3);
+      first = end;
+    }
+    const shadow = this.shadows[0],
+      unit = px / dpi;
+    shadow.hidden =
+      tilt < 0.08 ||
+      model.report.kind === "keychain" ||
+      model.report.kind === "relief";
+    Object.assign(shadow.style, {
+      left: "50%",
+      top: "calc(50% + " + (z / 2) * Math.cos(tilt) * unit + "px)",
+      width: x * unit * 1.1 + "px",
+      height: y * unit * Math.max(0.22, Math.sin(tilt)) + "px",
+    });
   }
 }

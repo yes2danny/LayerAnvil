@@ -15,10 +15,20 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from .build import build_project
 from .project import Project
+from .workshop import produce
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = {
-    "/": "index.html",
+    "/": "home.html",
+    "/orbit": "index.html",
+    "/make": "make.html",
+    "/make.js": "make.js",
+    "/home.js": "home.js",
+    "/makers.css": "makers.css",
+    **{
+        "/" + name + ".png": name + ".png"
+        for name in ["keychain", "builder", "creature", "relief", "orbit"]
+    },
     "/app.js": "app.js",
     "/style.css": "style.css",
     "/viewer.js": "viewer.js",
@@ -27,6 +37,13 @@ ASSETS = {
 
 
 build_lock = Lock()
+NEW = {
+    "/inspect": "application/json",
+    "/preview": "application/json",
+    "/stl": "model/stl",
+    "/plate": "model/3mf",
+    "/bundle": "application/zip",
+}
 EXPORTS = {
     "/kit": ("application/zip", None),
     "/fit": ("model/3mf", "01-fit.3mf"),
@@ -54,6 +71,9 @@ def compile_project(project):
 
 
 def render_request(data, endpoint="/build"):
+    if endpoint in NEW:
+        with build_lock:
+            return produce(data, endpoint)
     project = Project.load(data)
     with build_lock:
         preview, files = compile_project(project)
@@ -85,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ASSETS:
             return self.send_error(404)
         name = ASSETS[self.path]
+        if name.endswith(".png"):
+            return self.respond((ROOT / "forge/web" / name).read_bytes(), "image/png")
         mime = {"js": "text/javascript", "css": "text/css", "html": "text/html"}[
             name.split(".")[-1]
         ]
@@ -94,22 +116,32 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (
-            self.path not in ("/build", *EXPORTS)
+            self.path not in ("/build", *EXPORTS, *NEW)
             or self.headers.get("Origin") != self.server.url
             or self.headers.get_content_type() != "application/json"
         ):
             return self.send_error(403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192:
+            if not 0 < length <= (12_000_000 if self.path in NEW else 8192):
                 return self.send_error(400)
             result = render_request(json.loads(self.rfile.read(length)), self.path)
-        except (ValueError, TypeError, KeyError, RuntimeError) as exc:
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            RuntimeError,
+            IndexError,
+            OverflowError,
+            RecursionError,
+        ) as exc:
             self.send_response(400)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.end_headers()
             self.wfile.write(str(exc).encode())
             return
+        if self.path in NEW:
+            return self.respond(result, NEW[self.path])
         self.respond(
             result,
             "application/json" if self.path == "/build" else EXPORTS[self.path][0],
