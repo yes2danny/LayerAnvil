@@ -77,7 +77,8 @@
             <h2>Inspect a downloaded 3MF</h2>
             <p>
               Check the creator’s saved settings on this PC. Choose a project
-              file up to 64 MiB. Nothing is saved or sent to the printer.
+              file up to 64 MiB. Large files use temporary storage during
+              review. Nothing is sent to the printer.
             </p>
             <input
               type="file"
@@ -85,17 +86,19 @@
               accept=".3mf"
               aria-label="Choose 3MF project"
             />
+            <p id="fileStatus" role="status"></p>
             <p id="fileError" class="warning" role="alert"></p>
             <div id="report" hidden>
               <h3 id="fileName"></h3>
               <p id="reviewNote"></p>
+              <p id="supportNote" class="warning" hidden></p>
               <div id="overrides"></div>
               <h3>Project defaults</h3>
               <dl id="values"></dl>
               <p>
-                Object settings take priority over project defaults. Other
-                changes may apply to individual parts. Check overhangs, support
-                contact and filament assignments in the sliced preview.
+                Object and part settings can override project defaults. Check
+                overhangs, support contact and filament assignments in the
+                sliced preview.
               </p>
             </div>
           </section>
@@ -145,7 +148,7 @@
     </main>
     <footer>
       <span>Profile review only · No printer connection</span
-      ><span>LAYERANVIL &nbsp; 0.8.11 &nbsp; / &nbsp; 08L</span>
+      ><span>LAYERANVIL &nbsp; 0.8.12 &nbsp; / &nbsp; 08M</span>
     </footer>
   </body>
 </html>

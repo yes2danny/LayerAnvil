@@ -53,6 +53,8 @@ class DiscoverTests(unittest.TestCase):
             "http://makerworld.com/models/2",
             "makerworld.com/models/2#profileId-123oops",
             "https://makerworld.com/models/2?profileId=5",
+            "makerworld.com/models/1-slug%23profileId-9",
+            "makerworld.com/models/1?%70rofileID=9",
             "makerworld.com/models/0",
             "makerworld.com/models/1/other",
             "makerworld.com/models/1#other",
@@ -114,6 +116,97 @@ class DiscoverTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             discover.review(project(objects=b"<!DOCTYPE config><config/>"))
+
+    def test_partial_overrides_are_scoped_to_the_object_or_part(self):
+        meta = b"""<config>
+          <object id="2">
+            <metadata key="enable_support" value="true"/>
+            <metadata key="bridge_no_support" value="0"/>
+            <part id="3">
+              <metadata key="enable_support" value="false"/>
+              <metadata key="source_file" value="private"/>
+            </part>
+            <part id="4"><metadata key="support_on_build_plate_only" value="1"/></part>
+          </object>
+          <object id="5"><metadata key="support_critical_regions_only" value="0"/></object>
+          <plate><metadata key="enable_support" value="1"/></plate>
+        </config>"""
+        report = discover.review(
+            project(b'{"enable_support":false,"bridge_no_support":true}', objects=meta)
+        )
+        self.assertEqual(report["enable_support"], "0")
+        self.assertEqual(report["bridge_no_support"], "1")
+        self.assertEqual(
+            report["objects"],
+            [
+                {
+                    "object": "2",
+                    "values": {"enable_support": "1", "bridge_no_support": "0"},
+                },
+                {"object": "2", "part": "3", "values": {"enable_support": "0"}},
+                {
+                    "object": "2",
+                    "part": "4",
+                    "values": {"support_on_build_plate_only": "1"},
+                },
+                {"object": "5", "values": {"support_critical_regions_only": "0"}},
+            ],
+        )
+
+    def test_display_does_not_shift_slots_or_hide_more_than_eight_colors(self):
+        settings = {
+            "nozzle_diameter": [None, 0.4],
+            "filament_type": ["PLA"] * 8 + ["Support PLA"],
+        }
+        report = discover.review(project(json.dumps(settings).encode()))
+        self.assertEqual(report["nozzle_diameter"], "?, 0.4")
+        self.assertEqual(report["filament_type"], ", ".join(settings["filament_type"]))
+
+    def test_conflicting_or_missing_support_settings_are_rejected(self):
+        for second in (b' value="0"', b""):
+            xml = (
+                b'<config><object id="1"><metadata key="enable_support" value="1"/>'
+                b'<metadata key="enable_support"' + second + b"/></object></config>"
+            )
+            with self.assertRaisesRegex(ValueError, "conflicting"):
+                discover.review(project(objects=xml))
+
+    def test_settings_members_accept_case_variants_but_reject_duplicates(self):
+        buf = BytesIO()
+        with ZipFile(buf, "w") as archive:
+            archive.writestr("3D/3dmodel.model", b"<model/>")
+            archive.writestr(discover.SETTINGS.lower(), b'{"layer_height":"0.16"}')
+        self.assertEqual(discover.review(buf)["layer_height"], "0.16")
+        with ZipFile(buf, "a") as archive:
+            archive.writestr(discover.SETTINGS, b'{"layer_height":"0.20"}')
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            discover.review(buf)
+
+    def test_duplicate_fields_cannot_hide_support_settings(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate field"):
+            discover.review(project(b'{"enable_support":"0","enable_support":"1"}'))
+
+    def test_seekable_upload_bypasses_geometry_and_stays_open(self):
+        class MeteredStream(BytesIO):
+            read_bytes = 0
+
+            def read(self, size=-1):
+                chunk = super().read(size)
+                self.read_bytes += len(chunk)
+                return chunk
+
+        upload = MeteredStream()
+        with ZipFile(upload, "w") as z:
+            z.writestr("3D/3dmodel.model", b"x" * 1024 * 1024)
+            z.writestr(discover.SETTINGS, b'{"wall_loops": 3}')
+        self.assertEqual(discover.review(upload)["wall_loops"], "3")
+        self.assertFalse(upload.closed)
+        self.assertLess(upload.read_bytes, 128 * 1024)
+        with (
+            patch.object(discover, "MAX_PROJECT", 256),
+            self.assertRaisesRegex(ValueError, "64 MiB"),
+        ):
+            discover.review(upload)
 
     def test_invalid_files_and_sliced_jobs(self):
         for data in (

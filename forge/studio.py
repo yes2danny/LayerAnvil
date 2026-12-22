@@ -9,11 +9,11 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from threading import Lock
+from tempfile import TemporaryDirectory, TemporaryFile
+from threading import BoundedSemaphore, Lock
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import discover, parallel, tracing
+from . import companion, discover, parallel, tracing
 from .build import build_project
 from .catalog import library, remember
 from .compression import write_member
@@ -53,6 +53,9 @@ ASSETS = {
 
 
 build_lock = Lock()
+review_slots = BoundedSemaphore(2)
+IN_MEMORY_REVIEW = 2 * 1024 * 1024
+UPLOAD_CHUNK = 256 * 1024
 NEW = {
     "/discover/status": "application/json",
     "/discover/selection": "application/json",
@@ -99,9 +102,11 @@ def compile_project(project):
 
 def render_request(data, endpoint="/build"):
     if endpoint == "/discover/status":
+        status = companion.status()
         return json.dumps(
             {
-                "ready": discover.companion_ready(),
+                "ready": status != "offline",
+                "companion": status,
                 "presets": discover.installed_presets(),
             }
         ).encode()
@@ -139,8 +144,8 @@ def render_request(data, endpoint="/build"):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, content, mime):
-        self.send_response(200)
+    def respond(self, content, mime, *, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
@@ -172,6 +177,26 @@ class Handler(BaseHTTPRequestHandler):
             (ROOT / "forge" / "web" / name).read_bytes(), mime + "; charset=utf-8"
         )
 
+    def read_review(self, length):
+        # A slow or cancelled upload must not tie up the other studio routes.
+        self.connection.settimeout(15)
+        if length <= IN_MEMORY_REVIEW:
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete upload. Choose the project again.")
+            return render_request(raw, self.path)
+        # ZIP needs random access. Stream large uploads into an automatically
+        # deleted temporary file so mesh size doesn't dictate Python heap size.
+        with TemporaryFile() as project:
+            chunk = memoryview(bytearray(UPLOAD_CHUNK))
+            while length:
+                count = self.rfile.readinto(chunk[:length])
+                if not count:
+                    raise ValueError("Incomplete upload. Choose the project again.")
+                project.write(chunk[:count])
+                length -= count
+            return render_request(project, self.path)
+
     def do_POST(self):
         is_review = self.path == "/discover/review"
         expected = "application/octet-stream" if is_review else "application/json"
@@ -190,15 +215,27 @@ class Handler(BaseHTTPRequestHandler):
             )
             if not 0 < length <= limit:
                 return self.send_error(400)
-            raw = self.rfile.read(length)
-            data = raw if is_review else json.loads(raw)
-            if (
-                isinstance(data, dict)
-                and data.get("kind") == "product"
-                and tracing.native()
-            ):
-                parallel.start()
-            result = render_request(data, self.path)
+            if is_review:
+                if not review_slots.acquire(blocking=False):
+                    return self.send_error(503, "Other projects are still loading.")
+                try:
+                    result = self.read_review(length)
+                except TimeoutError:
+                    return self.send_error(408, "Upload timed out.")
+                except OSError:
+                    return self.send_error(500, "Could not read temporary project.")
+                finally:
+                    review_slots.release()
+            else:
+                data = json.loads(self.rfile.read(length))
+                if (
+                    isinstance(data, dict)
+                    and data.get("kind") == "product"
+                    and tracing.native()
+                    and not self.path.startswith("/discover/")
+                ):
+                    parallel.start()
+                result = render_request(data, self.path)
         except (
             AttributeError,
             ValueError,
@@ -209,11 +246,9 @@ class Handler(BaseHTTPRequestHandler):
             OverflowError,
             RecursionError,
         ) as exc:
-            self.send_response(400)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(str(exc).encode())
-            return
+            return self.respond(
+                str(exc).encode(), "text/plain; charset=utf-8", status=400
+            )
         if self.path in NEW:
             return self.respond(result, NEW[self.path])
         self.respond(

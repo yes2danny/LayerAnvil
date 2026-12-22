@@ -92,11 +92,22 @@ def bundle(native=False):
                     )
                     file.parent.mkdir(exist_ok=True, parents=True)
                     shutil.copyfile(dist.locate_file(f), file)
+        for script, flags in (
+            ("Start LayerAnvil Discover.cmd", "--discover --companion"),
+            ("Stop Bambuddy.cmd", "--stop-companion"),
+        ):
+            (output / script).write_bytes(
+                (
+                    '@echo off\r\nsetlocal\r\ncd /d "%~dp0" || exit /b 1\r\n'
+                    f'"%~dp0LayerAnvil.exe" {flags}\r\n'
+                    "if errorlevel 1 pause\r\n"
+                ).encode("ascii")
+            )
         (output / "START.txt").write_text(
-            "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
+            "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Press Ctrl+C in the console to stop.\n\nFor Discover, open Start LayerAnvil Discover.cmd. It can start the optional local Bambuddy 08M companion if already installed with Docker Desktop. Press Ctrl+C to stop both if the launcher started it. If you closed the console, run Stop Bambuddy.cmd to stop the companion. See docs/build_08m.md.\n\nNo separate Python install is needed. See LICENSE and ThirdParty for notices.",
             encoding="utf8",
         )
-        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.11" if native else "")
+        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.12" if native else "")
         print(shutil.make_archive(str(target / name), "zip", temp, "LayerAnvil"))
 
 

@@ -19,10 +19,18 @@ def sample():
                 {
                     "printer_settings_id": "Bambu Lab X2D 0.4 nozzle",
                     "wall_loops": 5,
+                    "nozzle_diameter": ["0.4", "0.6"],
+                    "bridge_no_support": False,
                     "support_remove_small_overhang": "0",
                     "filament_type": ["PLA", "Support PLA"],
                 }
             ),
+        )
+        project.writestr(
+            "Metadata/model_settings.config",
+            '<config><object id="14"><metadata key="enable_support" value="1"/>'
+            '<part id="3"><metadata key="support_critical_regions_only" value="1"/>'
+            "</part></object></config>",
         )
     return {
         "name": "sample.3mf",
@@ -57,6 +65,13 @@ def check(page, url, bridge):
     page.wait_for_selector("#report")
     assert "Support PLA" in page.inner_text("#values")
     assert page.locator("#values dd").last.inner_text() == "No"
+    assert "diameters differ" in page.inner_text("#reviewNote")
+    assert "Object 14" in page.inner_text("#overrides")
+    assert "Part 3" in page.inner_text("#overrides")
+    assert page.locator("#overrides dt.warning").inner_text() == "Critical regions only"
+    assert page.is_visible("#supportNote")
+    assert "object or part" in page.inner_text("#supportNote")
+    assert not page.locator("#values dt.warning").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     if bridge:
         assert (
@@ -77,6 +92,13 @@ def check(page, url, bridge):
             )
         finally:
             buddy.close()
+    else:
+        if "offline" in page.inner_text("#buddyStatus"):
+            assert page.is_hidden("#send")
+            assert page.get_attribute("#send", "href") is None
+    page.set_input_files("#project", {**sample(), "buffer": b"broken"})
+    page.wait_for_selector("#fileError:not(:empty)")
+    assert page.is_hidden("#report")
     page.fill("#link", "makerworld.com/models/123")
     assert page.is_hidden("#choice")
     page.click("#linkForm button")

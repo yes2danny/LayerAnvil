@@ -7,7 +7,7 @@ import re
 import zlib
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
@@ -15,10 +15,16 @@ MAX_PROJECT = 64 * 1024 * 1024
 MAX_METADATA = 1024 * 1024
 SETTINGS = "Metadata/project_settings.config"
 OBJECTS = "Metadata/model_settings.config"
-SUPPORT_FIELDS = (
+SUPPORT_FLAGS = (
     "enable_support",
-    "support_type",
     "support_remove_small_overhang",
+    "support_critical_regions_only",
+    "support_on_build_plate_only",
+    "bridge_no_support",
+)
+SUPPORT_FIELDS = (
+    *SUPPORT_FLAGS,
+    "support_type",
     "tree_support_branch_diameter",
     "support_interface_spacing",
     "support_threshold_angle",
@@ -87,7 +93,9 @@ def selection(link):
         raise ValueError(
             "Unknown selection. Copy the original MakerWorld profile link."
         )
-    if "profileid" in url.query.lower():
+    # A link copied through another app may have an encoded fragment in
+    # the title or query. Never silently drop it and choose the first profile.
+    if "profileid" in unquote(url.query).lower() or "#" in unquote(url.path):
         raise ValueError(
             "Use the full link with #profileId- followed by the profile number."
         )
@@ -95,8 +103,6 @@ def selection(link):
 
 
 def member_data(project, name):
-    if project.namelist().count(name) != 1:
-        raise ValueError("Expected exactly one copy of each project settings file.")
     meta = project.getinfo(name)
     if (
         meta.file_size > MAX_METADATA
@@ -109,51 +115,115 @@ def member_data(project, name):
         return member.read(MAX_METADATA + 1).decode("utf-8-sig")
 
 
+def _value(key, value):
+    """Keep false distinct from a missing value for project and object flags."""
+    if not isinstance(value, (str, int, float)):
+        return None
+    text = str(value).strip()
+    if key in SUPPORT_FLAGS:
+        if text.lower() in ("1", "true"):
+            return "1"
+        if text.lower() in ("0", "false"):
+            return "0"
+    return text[:100] or None
+
+
 def support_overrides(source):
     # Only plain, bounded UTF-8 metadata. Do not load DTDs or custom entities.
     if "<!DOCTYPE" in source or "\x00" in source:
         raise ValueError("Unsupported XML in object settings.")
     result = []
-    for index, obj in enumerate(ET.fromstring(source).findall("object"), 1):
-        settings = {
-            tag.get("key"): tag.get("value", "")[:100]
-            for tag in obj.findall("metadata")
-            if tag.get("key") in SUPPORT_FIELDS
-        }
+
+    def collect(node, object_id, part_id=None):
+        settings = {}
+        for tag in node.iterfind("metadata"):
+            key = tag.get("key")
+            if key not in SUPPORT_FIELDS:
+                continue
+            value = _value(key, tag.get("value"))
+            if value is None or (key in settings and settings[key] != value):
+                raise ValueError("Missing or conflicting object support settings.")
+            settings[key] = value
         if settings:
-            result.append(
-                {"object": obj.get("id", str(index))[:24], "values": settings}
-            )
-            if len(result) > 100:
+            if len(result) >= 100:
                 raise ValueError(
-                    "More than 100 object overrides. Review this project in the slicer."
+                    "More than 100 support overrides. Review this project in the slicer."
                 )
+            row = {"object": object_id, "values": settings}
+            if part_id is not None:
+                row["part"] = part_id
+            result.append(row)
+
+    # Keep the scopes separate. An object can contain multiple parts with
+    # different overrides, so flattening the hierarchy can reverse a setting.
+    root = ET.fromstring(source)
+    for index, obj in enumerate(root.iterfind("object"), 1):
+        object_id = obj.get("id", str(index))[:24]
+        collect(obj, object_id)
+        for part_index, part in enumerate(obj.iterfind("part"), 1):
+            collect(part, object_id, part.get("id", str(part_index))[:24])
+    return result
+
+
+def _settings_files(project):
+    # Traverse the central directory once. Ignore unrelated entries, avoid
+    # opening any geometry and reject ambiguous case variants.
+    wanted = {name.lower(): name for name in (OBJECTS, SETTINGS)}
+    files = {}
+    model = False
+    for member in project.infolist():
+        name = member.filename.lower()
+        if name.endswith((".gcode", ".bgcode")):
+            raise ValueError("Already sliced. Choose the original project 3MF.")
+        if name.startswith("3d/") and name.endswith(".model"):
+            model = True
+        canonical = wanted.get(name)
+        if canonical is not None:
+            if canonical in files:
+                raise ValueError(
+                    "Expected exactly one copy of each project settings file."
+                )
+            files[canonical] = member.filename
+    if not model:
+        raise ValueError("This archive has no 3MF model.")
+    return files
+
+
+def _unique_settings(pairs):
+    # JSON normally keeps only the last occurrence. A duplicate could hide
+    # a different nozzle or support value from the person reviewing the file.
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(
+                "Duplicate field in project settings. Check the file in the slicer."
+            )
+        result[key] = value
     return result
 
 
 def review(data):
-    """Read bounded project and object metadata, never extract or interpret machine code."""
-    if not 0 < len(data) <= MAX_PROJECT:
-        raise ValueError("Choose a 3MF up to 64 MiB.")
+    """Inspect bytes or a caller-owned seekable upload without copying its models."""
+    source = BytesIO(data) if isinstance(data, (bytes, bytearray, memoryview)) else data
     try:
-        with ZipFile(BytesIO(data)) as project:
-            names = project.namelist()
-            if any(n.lower().endswith((".gcode", ".bgcode")) for n in names):
-                raise ValueError("Already sliced. Choose the original project 3MF.")
-            if not any(
-                n.lower().startswith("3d/") and n.lower().endswith(".model")
-                for n in names
-            ):
-                raise ValueError("This archive has no 3MF model.")
+        if not 0 < source.seek(0, os.SEEK_END) <= MAX_PROJECT:
+            raise ValueError("Choose a 3MF up to 64 MiB.")
+        with ZipFile(source) as project:
+            files = _settings_files(project)
             overrides = (
-                support_overrides(member_data(project, OBJECTS))
-                if OBJECTS in names
+                support_overrides(member_data(project, files[OBJECTS]))
+                if OBJECTS in files
                 else []
             )
-            if SETTINGS not in names and not overrides:
+            if SETTINGS not in files and not overrides:
                 raise ValueError("No Bambu settings found. Choose a print profile 3MF.")
             profile = (
-                json.loads(member_data(project, SETTINGS)) if SETTINGS in names else {}
+                json.loads(
+                    member_data(project, files[SETTINGS]),
+                    object_pairs_hook=_unique_settings,
+                )
+                if SETTINGS in files
+                else {}
             )
     except (
         BadZipFile,
@@ -171,11 +241,13 @@ def review(data):
 
     def display(key):
         value = profile.get(key)
-        items = value[:8] if isinstance(value, list) else [value]
-        return (
-            ", ".join(str(v)[:100] for v in items if isinstance(v, (str, int, float)))
-            or None
-        )
+        if not isinstance(value, list):
+            return _value(key, value)
+        # Keep nozzle and filament slots aligned, even when a slot is empty.
+        values = [_value(key, item) or "?" for item in value[:32]]
+        if len(value) > len(values):
+            values.append(f"(+{len(value) - len(values)} more)")
+        return ", ".join(values) or None
 
     result = {
         key: display(key)

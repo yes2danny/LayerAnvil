@@ -3,22 +3,33 @@ const companion = "http://127.0.0.1:18483/model-sources?tab=makerworld";
 let ready = false;
 let selected = null;
 let revision = 0;
-let upload = 0;
+let upload;
+let setup = false;
 
-async function request(route, data) {
+async function request(route, data, signal) {
   const binary = data instanceof File;
   const response = await fetch("/discover/" + route, {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": binary ? "application/octet-stream" : "application/json",
     },
     body: binary ? data : JSON.stringify(data),
   });
   if (!response.ok) {
+    if (
+      response.status === 400 &&
+      response.headers.get("content-type")?.startsWith("text/plain")
+    )
+      throw Error(await response.text());
+    const message = {
+      400: "Check the file size or link and try again.",
+      408: "The upload timed out. Choose the file again.",
+      500: "Check available temporary storage and try again.",
+      503: "Other projects are loading. Try again in a moment.",
+    };
     throw Error(
-      response.status === 400
-        ? await response.text()
-        : "Restart the local studio and try again.",
+      message[response.status] || "Restart the local studio and try again.",
     );
   }
   return response.json();
@@ -29,6 +40,9 @@ function updateLinks() {
   el("choice").hidden = !selected;
   el("unavailable").hidden = ready;
   button.hidden = !ready || !selected;
+  button.textContent = setup
+    ? "Set up and review \u2197"
+    : "Review in Bambuddy \u2197";
   button.removeAttribute("href");
   el("source").removeAttribute("href");
   if (!selected) return;
@@ -48,9 +62,11 @@ function updateLinks() {
 }
 
 async function refresh() {
+  if (el("refresh").disabled) return;
   el("refresh").disabled = true;
+  let state;
   try {
-    const state = await request("status", {});
+    state = await request("status", {});
     ready = state.ready;
     const names = state.presets.length
       ? state.presets
@@ -66,17 +82,31 @@ async function refresh() {
     ready = false;
     el("presets").textContent = "Could not check this PC.";
   }
-  el("buddyStatus").textContent = ready
-    ? "Bambuddy is ready"
-    : "Bambuddy is offline";
+  setup = ready && state.companion === "setup";
+  el("buddyStatus").textContent = !ready
+    ? "Bambuddy is offline"
+    : setup
+      ? "Set up Bambuddy"
+      : state.companion === "configured"
+        ? "Bambuddy is ready"
+        : "Bambuddy is running";
   el("openCompanion").hidden = !ready;
-  el("hint").textContent = ready
-    ? "First visit? Open Bambuddy, finish local setup and sign in. Then return here and choose Review in Bambuddy."
-    : "Start the LayerAnvil companion on this PC to review links. Local 3MF checks still work.";
+  el("hint").textContent = !ready
+    ? "Run Start LayerAnvil Discover on this PC to use the companion. Local 3MF checks still work."
+    : setup
+      ? "Create a local login in Bambuddy. If you start with a link, your selection follows you through setup."
+      : "Check a link here, then open it in Bambuddy. Sign in locally if prompted.";
   updateLinks();
   el("refresh").disabled = false;
 }
 el("refresh").onclick = refresh;
+let refreshTimer;
+function onReturn() {
+  clearTimeout(refreshTimer);
+  if (!document.hidden) refreshTimer = setTimeout(refresh, 150);
+}
+window.addEventListener("focus", onReturn);
+document.addEventListener("visibilitychange", onReturn);
 el("link").oninput = () => {
   revision++;
   selected = null;
@@ -109,10 +139,19 @@ const fields = {
   enable_support: "Supports",
   support_type: "Support style",
   support_remove_small_overhang: "Skip small overhangs",
+  support_critical_regions_only: "Critical regions only",
+  support_on_build_plate_only: "Build plate only",
+  bridge_no_support: "Skip bridges",
   tree_support_branch_diameter: "Branch diameter (mm)",
   support_interface_spacing: "Contact spacing (mm)",
   support_threshold_angle: "Threshold angle (degrees)",
 };
+const restrictions = [
+  "support_remove_small_overhang",
+  "support_critical_regions_only",
+  "support_on_build_plate_only",
+  "bridge_no_support",
+];
 function renderSettings(table, settings, partial = false) {
   table.replaceChildren();
   for (const [key, label] of Object.entries(fields)) {
@@ -128,7 +167,10 @@ function renderSettings(table, settings, partial = false) {
         key === "support_threshold_angle")
     )
       continue;
-    if (key === "enable_support" || key === "support_remove_small_overhang") {
+    if (key === "enable_support" || restrictions.includes(key)) {
+      if (value === (key === "enable_support" ? "0" : "1")) {
+        term.className = desc.className = "warning";
+      }
       if (value === "1") value = "Yes";
       if (value === "0") value = "No";
     }
@@ -137,34 +179,56 @@ function renderSettings(table, settings, partial = false) {
   }
 }
 el("project").onchange = async () => {
-  const current = ++upload;
+  upload?.abort();
+  upload = new AbortController();
+  const { signal } = upload;
   const file = el("project").files[0];
   el("report").hidden = true;
   el("fileError").textContent = "";
+  el("fileStatus").textContent = file ? "Checking saved settings\u2026" : "";
   if (!file) return;
   try {
     if (!file.size || file.size > 64 * 1024 * 1024)
       throw Error("Choose a 3MF up to 64 MiB.");
-    const settings = await request("review", file);
-    if (current !== upload) return;
+    const settings = await request("review", file, signal);
+    if (signal.aborted) return;
     renderSettings(el("values"), settings);
     const overrides = el("overrides");
     overrides.replaceChildren();
     for (const row of settings.objects) {
       const title = document.createElement("h3");
-      title.textContent = "Object " + row.object + " support overrides";
+      title.textContent =
+        "Object " +
+        row.object +
+        (row.part != null ? " \u00b7 Part " + row.part : "") +
+        " support overrides";
       const details = document.createElement("dl");
       renderSettings(details, row.values, true);
       overrides.append(title, details);
     }
     const match = settings.printer_settings_id === "Bambu Lab X2D 0.4 nozzle";
-    el("reviewNote").textContent = match
-      ? "The source names the X2D 0.4 mm preset. Verify the installed hardware before slicing."
-      : "Different or unknown source printer. Re-slice with the correct X2D preset and review any changed settings.";
+    const nozzle = settings.nozzle_diameter;
+    const consistent =
+      nozzle && nozzle.split(", ").every((value) => /^0\.40*$/.test(value));
+    el("reviewNote").classList.toggle("warning", !match || !consistent);
+    el("reviewNote").textContent = !match
+      ? "Different or unknown source printer. Re-slice with the correct X2D preset and review any changed settings."
+      : !consistent
+        ? "The preset names the X2D 0.4 mm nozzle, but the saved diameters differ or are missing. Check both nozzles in the slicer."
+        : "The source names the X2D 0.4 mm preset. Verify the installed hardware before slicing.";
+    const defaults = !!el("values").querySelector("dt.warning");
+    const scoped = !!overrides.querySelector("dt.warning");
+    const note = el("supportNote");
+    note.hidden = !defaults && !scoped;
+    note.textContent = scoped
+      ? "Highlighted object or part settings can limit support. Check the affected overhangs in the sliced preview."
+      : "The project defaults can limit support. Check the sliced preview for any areas without overrides.";
     el("fileName").textContent = file.name;
     el("report").hidden = false;
   } catch (error) {
-    if (current === upload) el("fileError").textContent = error.message;
+    if (!signal.aborted) el("fileError").textContent = error.message;
+  } finally {
+    if (!signal.aborted) el("fileStatus").textContent = "";
   }
 };
 refresh();

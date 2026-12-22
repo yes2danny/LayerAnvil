@@ -127,6 +127,7 @@ section > .browse {
 #unavailable {
   color: #944309;
 }
+#fileStatus:empty,
 .warning:empty {
   display: none;
 }
