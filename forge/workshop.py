@@ -74,7 +74,8 @@ def generate(key):
     center = bounds.mean(axis=0)
     center[2] = bounds[0, 2]
     solid = solid.translate(tuple(-center))
-    raw = solid.to_mesh()
+    painted = getattr(assembly, "painted", False)
+    raw = solid.calculate_normals(52).to_mesh() if painted else solid.to_mesh()
     mesh = trimesh.Trimesh(raw.vert_properties[:, :3], raw.tri_verts, process=False)
     blob = mesh.export(file_type="stl")
     readback = trimesh.load_mesh(io.BytesIO(blob), file_type="stl")
@@ -121,6 +122,44 @@ def generate(key):
         "model": base64.b64encode(blob).decode(),
         "shapes": shapes,
     }
+    if getattr(assembly, "inlay", False):
+        report["inlay"] = True
+        # Render the actual material parts. The separate STL export is the
+        # fused envelope and contains no internal material boundaries.
+        parts = []
+        runs = []
+        count = 0
+        for piece, band in zip(assembly.layers, assembly.steps, strict=True):
+            material = piece.translate(tuple(-center)).to_mesh()
+            parts.append(
+                trimesh.Trimesh(
+                    material.vert_properties[:, :3], material.tri_verts, process=False
+                )
+            )
+            count += len(material.tri_verts)
+            runs.append([count, band["color"], -1])
+        artwork = trimesh.util.concatenate(parts)
+        if not np.isclose(artwork.volume, mesh.volume, rtol=1e-5, atol=0.03):
+            raise ValueError("Color regions do not fill the face. Adjust the outline.")
+        result["model"] = base64.b64encode(artwork.export(file_type="stl")).decode()
+        result["colors"] = runs
+    if painted:
+        values = raw.vert_properties
+        rgb = values[:, 6:9].copy()
+        # Encode display attributes in STL corner order, preserving hard edges.
+        for j, pid in enumerate(raw.run_original_id):
+            a, b = raw.run_index[j : j + 2] // 3
+            points = raw.tri_verts[a:b].ravel()
+            unpainted = points[rgb[points, 0] < 0.5]
+            rgb[unpainted] = (
+                np.array(list(bytes.fromhex(assembly.paint[int(pid)][1:]))) + 1
+            )
+        attrs = np.column_stack(
+            [np.clip(values[:, 3:6] * 127 + 128, 1, 255), np.clip(rgb - 1, 0, 255)]
+        )
+        result["surface"] = base64.b64encode(
+            np.rint(attrs[raw.tri_verts]).astype(np.uint8).tobytes()
+        ).decode()
     return json.dumps(result).encode(), report, blob
 
 
@@ -138,6 +177,14 @@ def produce(project, endpoint="/preview"):
     if endpoint == "/stl":
         return stl
     kind = project["kind"]
+    if report.get("inlay") and endpoint == "/plate":
+        return layer_files(project["settings"])["layered.3mf"]
+    if endpoint == "/ams":
+        from .ams import bambu
+
+        if not report.get("steps"):
+            raise ValueError("Choose a flat color product.")
+        return bambu(project["settings"], report, layer_files(project["settings"]))
     mesh = trimesh.load_mesh(io.BytesIO(stl), file_type="stl")
     platefile = io.BytesIO()
     title = report.get("product", kind)
@@ -191,6 +238,10 @@ def product_guide(report):
         "magnet": "Pocket faces the bed. Check bridging and test fit the magnet before securing it.",
         "badge": "Print flat back down. Attach your own pin or adhesive to the back.",
     }[report["product"]]
+    if report.get("inlay"):
+        note += "\n\nFor the flat multicolor face, open layered.3mf as one assembly or load colors/*.stl as parts of one object. Keep their coordinates. The main STL is the outline only.\n"
+        slots = list(dict.fromkeys(s["color"].upper() for s in report["steps"]))
+        return note + "\n".join(f"Filament {i + 1}  {c}" for i, c in enumerate(slots))
     if report["steps"]:
         note += "\n\nFor multicolor, open layered.3mf as one assembly. If your slicer merges parts,\nload all colors/*.stl together as parts of one object instead.\nKeep their relative positions and assign each part its filament.\nAlternatively load just the main model. Change filament BEFORE printing each new band.\nHeights below are boundaries above the bed. Layer numbers assume 0.20 mm throughout, including layer 1.\n"
         for n, s in enumerate(report["steps"], 1):

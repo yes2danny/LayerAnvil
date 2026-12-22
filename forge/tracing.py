@@ -171,8 +171,25 @@ def outline(mask, scale, smoothing):
     return C([p for c in cross.decompose() if c.area() > 0.22 for p in c.to_polygons()])
 
 
-@lru_cache(maxsize=5)
-def trace(key, angle, removal, tolerance, count, size, smooth, tilt=0):
+def soften(section, pitch):
+    """Resample a closed outline and round the stair steps from raster boundaries."""
+    paths = []
+    for path in section.to_polygons():
+        z = path[:, 0] + 1j * path[:, 1]
+        length = np.abs(np.diff(z, append=z[0]))
+        perimeter = length.sum()
+        if perimeter < 0.65:
+            continue
+        sample = np.arange(0, perimeter, min(0.15, pitch * 0.65))
+        curve = np.interp(sample, np.r_[0, length.cumsum()], np.r_[z, z[0]])
+        for _ in range(8):
+            curve = (np.roll(curve, 1) + 2 * curve + np.roll(curve, -1)) * 0.25
+        paths.append(np.column_stack([curve.real, curve.imag]))
+    return C(paths).simplify(0.035)
+
+
+@lru_cache(maxsize=8)
+def trace(key, angle, removal, tolerance, count, size, smooth, tilt=0, flat=False):
     source = json.loads(key)
     if source["kind"] == "builder":
         image = render(source["settings"]["items"], angle, tilt=tilt)
@@ -189,12 +206,29 @@ def trace(key, angle, removal, tolerance, count, size, smooth, tilt=0):
     image = image[sl]
     mask = mask[sl]
     idx, palette = reduce_colors(image[:, :, :3][mask], count)
+    if flat:
+        # Keep a representative source ink for each color cluster. Averaging
+        # a dark outline into its neighboring fills makes small spots muddy.
+        samples = image[:, :, :3][mask]
+        for j in range(len(palette)):
+            colors, freq = np.unique(samples[idx == j], axis=0, return_counts=True)
+            if len(freq) and freq.max() >= max(3, 0.04 * freq.sum()):
+                palette[j] = "#" + colors[freq.argmax()].tobytes().hex()
+        # Trace the dark linework last to retain thin strokes.
+        dark = min(
+            range(len(palette)), key=lambda j: sum(bytes.fromhex(palette[j][1:]))
+        )
+        order = [j for j in range(len(palette)) if j != dark] + [dark]
+        idx = np.argsort(order)[idx]
+        palette = [palette[j] for j in order]
     field = np.full(mask.shape, -1)
     field[mask] = idx
     scale = size / max(mask.shape)
     slices = []
     for i, paint in enumerate(palette):
-        region = outline(field >= i, scale, smooth)
+        region = outline(field >= i, scale, smooth * 0.56 if flat else smooth)
+        if flat:
+            region = soften(region, scale)
         if slices:
             region = region ^ slices[-1][0]
         if region.is_empty() or region.area() < 0.5:

@@ -66,7 +66,10 @@
       </section>
       <aside>
         <a href="/" class="back">← All tools</a>
-        <h1>Make a print</h1>
+        <div class="row heading">
+          <h1>Make a print</h1>
+          <button class="link" id="browse" hidden>Browse all</button>
+        </div>
         <div class="row">
           <select id="source" aria-label="Source design"></select>
           <input
@@ -99,6 +102,12 @@
         <div class="eyebrow">PRODUCT</div>
         <div id="types"></div>
         <div id="fields">
+          <label data-for="keychain magnet badge necklace" class="check"
+            ><input id="inlay" type="checkbox" />Flat color inlay</label
+          >
+          <label id="surfaceChoice" data-for="figure" class="check"
+            ><input id="useSurface" type="checkbox" />Use paired 3D model</label
+          >
           <div class="twins">
             <label
               ><span id="sizeTitle">Art size · mm</span
@@ -165,21 +174,28 @@
             /></label>
           </div>
           <label data-for="keychain magnet badge necklace standee"
-            >Raised name<input
+            >Name on print<input
               id="label"
               maxlength="14"
               placeholder="Optional · up to 14 characters"
           /></label>
           <div id="paintSection" hidden>
             <div class="heading row">
-              <span class="eyebrow">FILAMENT BANDS</span
+              <span class="eyebrow" id="bandTitle">FILAMENT BANDS</span
               ><button class="link" id="restore">Reset colors</button>
             </div>
             <div id="bands"></div>
-            <p>Set each color above its marked height in mm.</p>
+            <p id="bandNote">Set each color above its marked height in mm.</p>
+            <button class="wide primary" id="ams" disabled hidden>
+              AMS project · 3MF ↓
+            </button>
           </div>
           <details id="tuning">
             <summary>Source & detail</summary>
+            <label class="check"
+              ><input id="softEdges" type="checkbox" />Smooth color
+              outlines</label
+            >
             <div class="twins">
               <label data-3d
                 >Turn · °<input
@@ -261,7 +277,7 @@
     </main>
     <footer>
       <span>Local studio &nbsp; · &nbsp; Drag to rotate</span
-      ><span>OPENFORGE &nbsp; 0.4.0 &nbsp; / &nbsp; 04A</span>
+      ><span>OPENFORGE &nbsp; 0.5.0 &nbsp; / &nbsp; 05A</span>
     </footer>
   </body>
 </html>

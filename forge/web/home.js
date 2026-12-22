@@ -1,3 +1,4 @@
+import { setupShelf } from "./shelf.js";
 const file = document.getElementById("file");
 document.getElementById("open").onclick = () => file.click();
 file.onchange = async () => {
@@ -34,7 +35,7 @@ file.onchange = async () => {
 };
 
 const prompt = document.getElementById("prompt");
-document.querySelectorAll(".suggestions button").forEach(
+document.querySelectorAll(".suggestions button:not(#browse)").forEach(
   (el) =>
     (el.onclick = () => {
       prompt.value = el.textContent;
@@ -47,10 +48,16 @@ fetch("/library", {
   body: "{}",
 })
   .then((r) => r.json())
-  .then(({ names }) => {
+  .then((data) => {
+    const { names } = data;
+    setupShelf(data, (name) => {
+      location.href = "/generate?source=" + encodeURIComponent(name);
+    });
     const name = names[0];
     prompt.placeholder = "65 mm " + name + " keychain with a 5 mm hole";
     document.getElementById("first").textContent = name + " keychain";
     document.getElementById("second").textContent =
-      (names.find((n) => n !== name) || "Pebble") + " figure";
+      (data.items.find((item) => item.name !== name)?.name ||
+        names.find((n) => n !== name) ||
+        "Pebble") + " figure";
   });

@@ -1,11 +1,11 @@
 // Orthographic view of the STL triangles. The printable lid is flipped back
 // around X, then translated and rotated about the cup axis in millimetres.
 const vertex = `
-attribute vec3 point, normal;
+attribute vec3 point, normal, pigment;
 uniform vec2 scale;
 uniform vec3 view, shift;
 uniform float flip;
-varying vec3 n, p;
+varying vec3 n, p, paint;
 vec3 rotate(vec3 v) {
   float a=view.x-view.z, t=view.y;
   float h=cos(a)*v.x+sin(a)*v.y;
@@ -13,6 +13,7 @@ vec3 rotate(vec3 v) {
 }
 void main(){
   p=point;
+  paint=pigment;
   vec3 signvec=vec3(1.,flip,flip);
   vec3 pos=rotate(point*signvec+vec3(0.,0.,shift.z));
   gl_Position=vec4((pos.xy+shift.xy)*scale,-pos.z/300.,1.);
@@ -20,7 +21,7 @@ void main(){
 }`;
 const fragment = `
 precision highp float;
-varying vec3 n, p;
+varying vec3 n, p, paint;
 uniform float flip, radius, ghost, height, bore, style;
 uniform vec3 tint;
 void main(){
@@ -48,7 +49,7 @@ void main(){
     else if (p.z>7.22)ao-=.40*smoothstep(0.,3.,d)*smoothstep(bore+.15,bore+1.,radial);
     else ao-=.22*smoothstep(.1,1.,radius-radial);
   }
-  vec3 albedo=tint;
+  vec3 albedo=style==4.?paint:tint;
   if(style==2.)albedo=mix(tint,vec3(.98,.83,.54),smoothstep(bore,height,p.z));
   vec3 col=albedo*(.43+.53*key+.23*fill+.08*N.y)*ao;
   col+=vec3(.107*spec+.08*edge+.03*key);
@@ -77,20 +78,27 @@ function program(gl) {
   return result;
 }
 
-function upload(gl, data) {
+function upload(gl, data, surface) {
   const src = new DataView(
     Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer,
   );
   const count = src.getUint32(80, true) * 3;
-  const values = new Float32Array(count * 6);
+  const attrs = surface
+    ? Uint8Array.from(atob(surface), (c) => c.charCodeAt(0))
+    : null;
+  const stride = attrs ? 9 : 6;
+  const values = new Float32Array(count * stride);
   for (let j = 0; j < count; j++) {
     const start = 84 + Math.floor(j / 3) * 50;
     for (let k = 0; k < 3; k++) {
-      values[j * 6 + k] = src.getFloat32(
+      values[j * stride + k] = src.getFloat32(
         start + 12 + (j % 3) * 12 + k * 4,
         true,
       );
-      values[j * 6 + k + 3] = src.getFloat32(start + k * 4, true);
+      values[j * stride + k + 3] = attrs
+        ? (attrs[j * 6 + k] - 128) / 127
+        : src.getFloat32(start + k * 4, true);
+      if (attrs) values[j * stride + k + 6] = attrs[j * 6 + k + 3] / 255;
     }
   }
   const buffer = gl.createBuffer();
@@ -170,7 +178,17 @@ export class Viewer {
         (kind === "product" &&
           !["figure", "standee"].includes(this.model.report.product));
       this.az = -Math.PI / 2 + (top ? 0 : flat ? 0.16 : 0.42);
-      this.tilt = top ? Math.PI / 2 : flat ? 1.0 : 0.32;
+      this.tilt = top
+        ? Math.PI / 2
+        : flat
+          ? 1.0
+          : this.model.surface
+            ? 0.18
+            : 0.32;
+      if (this.model.surface && !top) {
+        this.zoom = 1.16;
+        this.az = -Math.PI / 2 + 0.3;
+      }
       this.draw();
       return;
     }
@@ -197,6 +215,7 @@ export class Viewer {
           "bore",
         ].map((name) => [name, gl.getUniformLocation(prog, name)]),
       );
+      this.pigment = gl.getAttribLocation(prog, "pigment");
       this.attrs = ["point", "normal"].map((n) =>
         gl.getAttribLocation(prog, n),
       );
@@ -211,7 +230,7 @@ export class Viewer {
     }
     this.parts?.forEach((p) => gl.deleteBuffer(p.buffer));
     this.parts = data.model
-      ? [upload(gl, data.model)]
+      ? [upload(gl, data.model, data.surface)]
       : [upload(gl, data.core), upload(gl, data.lid)];
     this.model = data;
     this.draw();
@@ -245,6 +264,7 @@ export class Viewer {
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (model.model) return this.drawSingle(w, h, dpi);
+    gl.disableVertexAttribArray(this.pigment);
     gl.uniform1f(u.style, 0);
     const offset = split ? D * 0.61 : 0;
     const extent = H + (split ? 0 : lift);
@@ -302,7 +322,13 @@ export class Viewer {
     gl.uniform2f(u.scale, (2 * px) / w, (2 * px) / h);
     gl.uniform1f(
       u.style,
-      this.picking ? 3 : model.report.kind === "relief" && !this.mono ? 2 : 1,
+      this.picking
+        ? 3
+        : model.surface && !this.mono
+          ? 4
+          : model.report.kind === "relief" && !this.mono
+            ? 2
+            : 1,
     );
     gl.uniform1f(u.bore, model.base || 0);
     gl.uniform1f(u.height, z);
@@ -312,9 +338,20 @@ export class Viewer {
     gl.uniform3f(u.view, az, tilt, 0);
     gl.uniform3f(u.shift, 0, 0, -z / 2);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.parts[0].buffer);
+    if (model.surface) {
+      gl.enableVertexAttribArray(this.pigment);
+      gl.vertexAttribPointer(this.pigment, 3, gl.FLOAT, false, 36, 24);
+    } else gl.disableVertexAttribArray(this.pigment);
     this.attrs.forEach((idx, k) => {
       gl.enableVertexAttribArray(idx);
-      gl.vertexAttribPointer(idx, 3, gl.FLOAT, false, 24, k * 12);
+      gl.vertexAttribPointer(
+        idx,
+        3,
+        gl.FLOAT,
+        false,
+        model.surface ? 36 : 24,
+        k * 12,
+      );
     });
     let first = 0;
     for (const [end, value, layer] of model.colors) {

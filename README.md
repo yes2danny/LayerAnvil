@@ -2,7 +2,7 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.4.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.4.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
+[Download OpenForge 0.5.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.5.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
 
 Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
@@ -24,9 +24,19 @@ Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open wh
 | Stamp and clay cutter | Mirrored contact face or stepped perimeter wall with a wide press flange. |
 | Standee and figure | An upright relief on a foot or a volumetric model. Check base contact, balance and supports. |
 
-**Color printing.** Flat keychains, necklaces, magnets and badges have a backing plus nested layers of colored detail. Open `layered.3mf` as an assembly or import the files under `colors/` together as parts of one object, keeping the original coordinates. Assign the filaments in your slicer. For manual changes, use the regular one-piece model and follow the height table in `PRINT.txt`. Its layer numbers assume 0.20 mm including the first layer. Other products show preview colors only.
+**Flat color inlays.** Try **65 mm flat Sprout keychain** or enable **Flat color inlay** on a keychain, badge, magnet or necklace. The colors share a flush face on a continuous backing. Change the numbered swatches to match your available filaments. Try **Smooth color outlines** under **Source & detail** for small stair steps. Inspect the final strokes at nozzle scale. The default 0.6 mm face spans three 0.2 mm layers. Use **3MF** or the aligned parts in the kit for color. The single STL is the outer shape. Height changes alone cannot color an inlay.
+
+**Raised color bands.** Turn off **Flat color inlay** for a backing plus nested layers of colored detail. Open `layered.3mf` as an assembly or import the files under `colors/` together as parts of one object, keeping the original coordinates. Assign the filaments in your slicer. For manual changes, use the regular one-piece model and follow the height table in `PRINT.txt`. Its layer numbers assume 0.20 mm including the first layer. Other products show preview colors only.
 
 **Your library.** Sources stay under `library/` beside the executable or in the source checkout. Copy that folder when upgrading. You can also drop saved shape and creature projects into it as `Your Name.forge.json`. To pick the first design, put its name on one line in `library/first.txt`. Keep private designs out of shared archives. The folder is ignored by Git.
+
+**Bambu Studio projects.** The optional **AMS project** button requires a local four-PLA Bambu Studio profile. To set one up, save a trusted four-filament project for a 256 × 256 mm bed with the origin at the front left. Open the 3MF as a ZIP and copy its `Metadata/project_settings.config` file to `library/ams-profile.json`. Check the settings first. The project embeds the profile including custom G-code and updates the display colors. Limit the design to four unique colors including the backing. Open the resulting file as a project, check printer, plate, purge volumes and material, map spools, and slice in Studio. OpenForge does not send jobs or read your AMS. The portable download includes no printer profile or personal library.
+
+**Numbered collections.** For thumbnail browsing, add a `library/catalog.json` beside your local sources. The name in each entry must match the file stem before `.forge.json`. The following entry registers a local design named Sun.
+
+    {"title":"My collection","items":[{"name":"Sun","number":1,"aliases":["Sunny"]}]}
+
+Use **#001 keychain** or **Sunny badge**. An optional `library/previews.json` maps source names to base64 PNG strings. Artwork sources can also carry a closed, colored mesh for figure mode. See [the surface decoder](forge/paired.py) and [the cube example](tests/test_products.py) for the indexed format. Figure STL exports contain a single solid with a base, with colors in the viewer only.
 
 ![The gallery with the generator and original design tools](docs/gallery.png)
 

@@ -1,3 +1,4 @@
+import { setupShelf, matchSource } from "./shelf.js";
 import { Viewer } from "./viewer.js";
 const $ = (id) => document.getElementById(id);
 const viewer = new Viewer(document.querySelector("canvas"), [
@@ -35,7 +36,9 @@ const products = {
   ],
 };
 const keys = Object.keys(products);
-const downloads = ["bundle", "collection", "plate", "stl"];
+const downloads = ["ams", "bundle", "collection", "plate", "stl"];
+let libraryData,
+  slots = 0;
 let defaults,
   names,
   p,
@@ -55,6 +58,7 @@ function status(msg = "") {
 }
 function buttons() {
   for (const id of downloads) $(id).disabled = !ready || busy;
+  $("ams").disabled = !ready || busy || slots > 4 || !slots;
   $("save").disabled = !p?.source || busy;
   $("remember").disabled = !p?.source || busy;
 }
@@ -100,9 +104,19 @@ function refresh() {
       (el.hasAttribute("data-flat") && figure) ||
       !!(el.dataset.for && !el.dataset.for.split(" ").includes(p.product));
   }
+  $("softEdges").closest("label").hidden =
+    !p.inlay ||
+    !["badge", "keychain", "necklace", "magnet"].includes(p.product);
+  $("surfaceChoice").hidden = !figure || !p.source.surface;
+  const paired = figure && p.source.surface && p.useSurface;
+  if (paired)
+    for (const key of ["puff", "emboss", "resin", "background", "tolerance"])
+      $(key).closest("label").hidden = true;
+  if (paired) $("angle").closest("label").hidden = false;
   $("edit").hidden = isArt;
-  $("guidance").textContent =
-    isArt && figure
+  $("guidance").textContent = paired
+    ? "Paired 3D surface with a display base. Preview colors only. Check overhangs and supports."
+    : isArt && figure
       ? "Inflated silhouette with a rounded back. Dark areas rise on the front. Check overhangs and supports."
       : products[p.product][1];
   $("sizeTitle").textContent = figure ? "Height · mm" : "Art size · mm";
@@ -117,23 +131,52 @@ function refresh() {
   $("store").hidden = true;
   $("title").textContent = subject + " · " + products[p.product][0];
 }
-function bands(steps) {
+function bands(steps, inlay) {
+  const palette = [...new Set(steps.map((s) => s.color.toLowerCase()))];
+  slots = palette.length;
+  $("bandTitle").textContent = inlay
+    ? "FLAT FACE · " + slots + " COLORS"
+    : "FILAMENT BANDS";
+  $("bandNote").textContent = inlay
+    ? slots > 4
+      ? "Reduce to four colors for one AMS."
+      : "Each number is a filament in the project. Match it to a loaded spool in Studio."
+    : "Set each color above its marked height in mm.";
+  $("ams").hidden = !libraryData.ams || !steps.length;
   $("paintSection").hidden = !steps.length;
   $("bands").replaceChildren();
-  steps.forEach(({ color, from_mm }, i) => {
+  steps.forEach(({ color, from_mm, inks, backing }, i) => {
+    if (
+      inlay &&
+      i === 0 &&
+      steps.slice(1).some((x) => x.color.toLowerCase() === color.toLowerCase())
+    )
+      return;
     const row = document.createElement("label"),
       paint = document.createElement("input");
     paint.type = "color";
     paint.value = color;
-    paint.title = (i ? "Art " + i : "Backing") + " · " + color;
+    paint.title =
+      (backing ? "Backing and outline" : i ? "Art " + i : "Backing") +
+      " · " +
+      color;
     paint.setAttribute("aria-label", paint.title);
     paint.onchange = () => {
-      if (i) p.paints[i - 1] = paint.value;
+      if (inlay) {
+        for (const index of inks || []) p.paints[index] = paint.value;
+        if (backing || i === 0) p.border = paint.value;
+      } else if (i) p.paints[i - 1] = paint.value;
       else p.border = paint.value;
       preview();
     };
-    row.append(paint, from_mm.toFixed(1));
-    $("bands").append(row);
+    row.append(
+      paint,
+      inlay
+        ? "#" + (palette.indexOf(color.toLowerCase()) + 1)
+        : from_mm.toFixed(1),
+    );
+    if (inlay && backing) $("bands").prepend(row);
+    else $("bands").append(row);
   });
 }
 function invalidate() {
@@ -159,7 +202,7 @@ function preview(delay = 0) {
       const shown = viewer.load(data);
       if (lastType !== p.product) viewer.reset();
       lastType = p.product;
-      bands(r.steps);
+      bands(r.steps, r.inlay);
       $("dims").textContent = r.dimensions.join(" × ") + " mm";
       $("health").textContent = r.issue ? "Check model" : "✓ Closed solid";
       if (r.issue) error(r.issue);
@@ -196,6 +239,10 @@ async function use(name, source, patch = {}) {
       ...defaults,
       ...p,
       source: model,
+      useSurface: true,
+      inlay: !!model.inlay,
+      softEdges: false,
+      border: defaults.border,
       paints: [],
       angle: 0,
       tilt: 0,
@@ -218,25 +265,19 @@ async function use(name, source, patch = {}) {
   refresh();
   preview();
 }
-function clean(s) {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\.(?!\d)/g, " ")
-    .replace(/[^\p{L}\p{N}.]+/gu, " ")
-    .trim();
-}
 async function request(text) {
   const label = text.match(/["“]([^"”]+)["”]/);
-  let line =
-    " " + clean(text.replace(label?.[0] || "", " ").replaceAll("×", "x")) + " ";
+  let { line, name } = matchSource(
+    text.replace(label?.[0] || "", " ").replaceAll("×", "x"),
+    [...new Set([...(subject ? [subject] : []), ...names])],
+    libraryData.items,
+  );
   const patch = {};
+  if (/\b(flat|ams|inlay)\b/.test(line)) {
+    patch.inlay = true;
+    line = line.replace(/\b(flat|ams|inlay)\b/g, " ");
+  }
   if (label) patch.label = label[1];
-  const name = [...new Set([...(subject ? [subject] : []), ...names])]
-    .sort((a, b) => b.length - a.length)
-    .find((n) => clean(n) && line.includes(" " + clean(n) + " "));
-  if (name) line = line.replace(" " + clean(name) + " ", " ");
   const pocket = line.match(
     /(\d+(?:\.\d+)?)\s*(?:mm)?\s*x\s*(\d+(?:\.\d+)?)\s*mm\s*magnet\b/,
   );
@@ -311,7 +352,11 @@ for (const input of inputs)
         : input.type === "number"
           ? input.valueAsNumber
           : input.value;
-    if (input.id === "colors") p.paints = [];
+    if (["colors", "inlay", "softEdges"].includes(input.id)) {
+      p.paints = [];
+      p.border = defaults.border;
+      refresh();
+    }
     preview(270);
   };
 $("restore").onclick = () => {
@@ -445,6 +490,7 @@ for (const id of downloads)
             bundle: ".zip",
             stl: ".stl",
             plate: ".3mf",
+            ams: "-AMS.3mf",
             collection: "-collection.zip",
           }[id],
       );
@@ -481,6 +527,8 @@ $("store").onsubmit = async (e) => {
 };
 async function start() {
   const library = await (await post("library", {})).json();
+  libraryData = library;
+  setupShelf(library, (name) => use(name).catch(fail));
   defaults = library.defaults;
   names = library.names;
   for (const name of names) $("source").add(new Option(name, name));
@@ -494,6 +542,8 @@ async function start() {
     await use("Project", await reply.json());
     await cache.delete(key);
     history.replaceState(null, "", "/generate");
+  } else if (names.includes(params.get("source"))) {
+    await use(params.get("source"));
   } else if (params.get("request")) {
     $("prompt").value = params.get("request");
     try {

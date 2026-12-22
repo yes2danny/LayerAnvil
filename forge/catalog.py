@@ -54,6 +54,16 @@ def library(request):
                 and file.stat().st_size <= 11500000
             ):
                 custom[label] = file
+    if request.get("previews") is True:
+        thumbnails = read_index("previews.json", 8_000_000)
+        return {
+            label: value
+            for label, value in thumbnails.items()
+            if label in custom
+            and isinstance(value, str)
+            and len(value) <= 100000
+            and value.startswith("iVBOR")
+        }
     name = request.get("name")
     if name is None:
         names = [*custom, *stock]
@@ -67,7 +77,44 @@ def library(request):
             if first in names:
                 names.remove(first)
                 names.insert(0, first)
-        return {"names": names, "defaults": defaults(None)}
+        metadata = read_index("catalog.json", 500_000)
+        items = []
+        seen = set()
+        for entry in (
+            metadata.get("items", []) if isinstance(metadata.get("items"), list) else []
+        ):
+            if not isinstance(entry, dict):
+                continue
+            label = entry.get("name")
+            number = entry.get("number")
+            if (
+                not isinstance(label, str)
+                or label not in custom
+                or type(number) != int
+                or not 1 <= number <= 9999
+                or number in seen
+            ):
+                continue
+            seen.add(number)
+            aliases = entry.get("aliases")
+            items.append(
+                {
+                    "name": label,
+                    "number": number,
+                    "aliases": [v for v in aliases if isinstance(v, str)]
+                    if isinstance(aliases, list)
+                    else [],
+                    "kind": entry.get("kind"),
+                }
+            )
+        title = metadata.get("title")
+        return {
+            "names": names,
+            "defaults": defaults(None),
+            "items": items,
+            "title": title if isinstance(title, str) else "Local library",
+            "ams": (LIBRARY / "ams-profile.json").is_file(),
+        }
     if name in stock:
         return stock[name]
     if name not in custom:
@@ -117,3 +164,15 @@ def remember(request):
             "Could not add to the library. Check the name and folder permissions."
         ) from exc
     return {"name": name}
+
+
+def read_index(name, limit):
+    file = LIBRARY / name
+    try:
+        if file.is_file() and not file.is_symlink() and file.stat().st_size <= limit:
+            result = json.loads(file.read_text(encoding="utf-8-sig"))
+            if isinstance(result, dict):
+                return result
+    except (ValueError, OSError):
+        pass
+    return {}

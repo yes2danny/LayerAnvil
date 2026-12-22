@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from .flat import rounded
+from .paired import paired_figure
 from .sculpt import sculpt
 from .shapes import GLYPHS, Assembly, C, M, assemble, color, number, text_profile
 from .tracing import trace
@@ -81,6 +82,8 @@ def inset_pocket(base, diameter):
 def figure(p):
     source = p["source"]
     if source["kind"] == "art":
+        if source.get("surface") and p.get("useSurface", True):
+            return paired_figure(p)
         return sculpt(p)
     parts = source["settings"]["items"]
     model = assemble(parts)
@@ -115,6 +118,10 @@ def product(p):
     if type(count) != int or not 1 <= count <= 6:
         raise ValueError("Choose 1–6 colors.")
     smooth = number(p["smooth"], 0.12, 0.9, "Smoothing")
+    if kind == "standee" and "standeeSmoothing" in source:
+        smooth = max(
+            smooth, number(source["standeeSmoothing"], 0.12, 0.9, "Standee smoothing")
+        )
     tolerance = number(p["tolerance"], 0, 190, "Tolerance")
     layer = number(p["layer"], 0.4, 1.4, "Color depth")
     overrides = p.get("paints", [])
@@ -129,8 +136,14 @@ def product(p):
         ]
         if items:
             source = {"kind": "builder", "settings": {"items": items}}
+    inlay = p.get("inlay", False) and kind in (
+        "keychain",
+        "badge",
+        "magnet",
+        "necklace",
+    )
     profiles = trace(
-        json.dumps(source, sort_keys=True),
+        json.dumps({k: v for k, v in source.items() if k != "surface"}, sort_keys=True),
         p["angle"],
         p["background"],
         tolerance,
@@ -138,6 +151,7 @@ def product(p):
         size,
         smooth,
         number(p.get("tilt", 0), -90, 90, "Tilt"),
+        inlay and p.get("softEdges", False),
     )
     art = profiles[0][0]
     base = backer(art, rim)
@@ -150,7 +164,7 @@ def product(p):
         darkest = min(colors, key=lambda c: sum(bytes.fromhex(c[1:])))
         paint = (
             darkest
-            if sum(bytes.fromhex(darkest[1:])) < 245 and len(colors) > 1
+            if (inlay or sum(bytes.fromhex(darkest[1:])) < 245) and len(colors) > 1
             else DARK
         )
     else:
@@ -226,6 +240,56 @@ def product(p):
         tool = M.extrude(disk(*center, bore / 2), depth + 0.4).translate((0, 0, -0.4))
         result.add(tool, paint, True)
         result.layers[0] -= tool
+    if inlay:
+        # The carrier has a continuous first layer. The last layers are
+        # coplanar partitions of its footprint, one region per material.
+        result.add(
+            M.extrude(base, layer + 0.1).translate((0, 0, thickness - 0.1)), paint
+        )
+        remaining = base
+        inks = {}
+        indices = {}
+        for i, (region, tint) in enumerate(profiles):
+            if i < len(overrides) and overrides[i]:
+                tint = color(overrides[i])
+            if i == 0 and engraving is not None:
+                region += engraving
+            if i + 1 < len(profiles):
+                region -= profiles[i + 1][0]
+            indices.setdefault(tint.lower(), []).append(i)
+            if tint.lower() == paint.lower():
+                continue
+            region = (
+                region.offset(-0.10, quality=12)
+                .offset(0.08, quality=12)
+                .simplify(0.027)
+            )
+            region = C(
+                [
+                    loop
+                    for part in region.decompose()
+                    if part.area() > 0.085
+                    for loop in part.to_polygons()
+                ]
+            )
+            inks[tint.lower()] = inks.get(tint.lower(), C()) + region
+            remaining -= region
+        inks[paint.lower()] = remaining
+        for tint, region in inks.items():
+            if region.is_empty():
+                continue
+            result.layers.append(M.extrude(region, layer).translate((0, 0, thickness)))
+            result.steps.append(
+                {
+                    "from_mm": thickness,
+                    "to_mm": round(thickness + layer, 3),
+                    "color": tint,
+                    "inks": indices.get(tint, []),
+                    "backing": tint == paint.lower(),
+                }
+            )
+        result.inlay = True
+        return result
     for i, (region, tint) in enumerate(profiles):
         if i < len(overrides) and overrides[i]:
             tint = color(overrides[i])
@@ -258,6 +322,9 @@ def defaults(source, kind="keychain"):
         "angle": 0,
         "tilt": 0,
         "puff": 38,
+        "useSurface": True,
+        "softEdges": False,
+        "inlay": bool(source and source.get("inlay")),
         "emboss": 1.2,
         "resin": "#e9ac6a",
         "colors": 4,

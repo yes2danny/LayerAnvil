@@ -24,6 +24,7 @@ ASSETS = {
     "/orbit": "index.html",
     "/generate": "generate.html",
     "/generate.js": "generate.js",
+    "/shelf.js": "shelf.js",
     "/generate.css": "generate.css",
     "/make": "make.html",
     "/make.js": "make.js",
@@ -49,6 +50,7 @@ NEW = {
     "/preview": "application/json",
     "/stl": "model/stl",
     "/plate": "model/3mf",
+    "/ams": "model/3mf",
     "/bundle": "application/zip",
 }
 EXPORTS = {

@@ -48,6 +48,100 @@ def read(blob):
 
 
 class ProductTests(unittest.TestCase):
+    def test_inlay_covers_one_plane_and_shares_the_outline_filament(self):
+        for soften in (False, True):
+            design = make(artwork(), inlay=True, softEdges=soften)
+            model = product(design["settings"])
+            top = model.layers[1:]
+            self.assertEqual(len(top), 4)
+            self.assertAlmostEqual(
+                sum(part.volume() for part in model.layers),
+                model.solid.volume(),
+                delta=0.001,
+            )
+            for i, part in enumerate(top):
+                self.assertAlmostEqual(part.bounding_box()[2], 4)
+                self.assertAlmostEqual(part.bounding_box()[5], 4.6)
+                for other in top[:i]:
+                    self.assertAlmostEqual((part ^ other).volume(), 0, delta=0.001)
+            preview = json.loads(produce(design))
+            self.assertTrue(preview["report"]["inlay"])
+            self.assertEqual(len(preview["colors"]), 5)
+            self.assertIn("inks", preview["report"]["steps"][-1])
+            with ZipFile(BytesIO(produce(design, "/plate"))) as z:
+                xml = ET.fromstring(z.read("3D/3dmodel.model"))
+                self.assertEqual(len(xml.findall(".//{*}component")), 5)
+
+    def test_local_ams_profile(self):
+        design = make(artwork(), inlay=True)
+        with (
+            TemporaryDirectory() as temp,
+            patch("forge.ams.PROFILE", Path(temp) / "profile.json") as profile,
+        ):
+            with self.assertRaisesRegex(ValueError, "No local"):
+                produce(design, "/ams")
+            profile.write_text(
+                json.dumps(
+                    {
+                        "filament_colour": ["#FFFFFF"] * 4,
+                        "filament_type": ["PLA"] * 4,
+                        "printable_area": ["0x0", "256x0", "256x256", "0x256"],
+                    }
+                )
+            )
+            with ZipFile(BytesIO(produce(design, "/ams"))) as z:
+                self.assertIsNone(z.testzip())
+                parts = ET.fromstring(z.read("Metadata/model_settings.config")).findall(
+                    ".//part"
+                )
+                self.assertEqual(
+                    [x.find("metadata[@key='extruder']").get("value") for x in parts],
+                    ["1", "2", "3", "4", "1"],
+                )
+                colors = json.loads(z.read("Metadata/project_settings.config"))[
+                    "filament_colour"
+                ]
+                self.assertEqual(len(set(colors)), 4)
+                mesh = ET.fromstring(z.read("3D/Objects/print.model"))
+                self.assertEqual(len(mesh.findall(".//{*}mesh")), 5)
+            with self.assertRaisesRegex(ValueError, "four unique"):
+                produce(make(artwork(), inlay=True, border="#aa22aa"), "/ams")
+            with self.assertRaisesRegex(ValueError, "flat color"):
+                produce(make(artwork(), "cutter"), "/ams")
+
+    def test_paired_surface_and_invalid_index(self):
+        def encode(array, kind):
+            return base64.b64encode(np.asarray(array, dtype=kind).tobytes()).decode()
+
+        cube = trimesh.creation.box([0.6, 0.6, 1])
+        src = artwork()
+        src["surface"] = {
+            "points": encode(cube.vertices + [0, 0, 0.5], "<f4"),
+            "triangles": encode(cube.faces, "<u4"),
+            "rgb": encode([[235, 100, 79]] * len(cube.vertices), "u1"),
+        }
+        fig = make(src, "figure")
+        preview = json.loads(produce(fig))
+        self.assertIn("surface", preview)
+        self.assertEqual(preview["report"]["dimensions"][2], 65)
+        self.assertTrue(read(produce(fig, "/stl")).is_volume)
+        src["surface"]["triangles"] = encode([[50, 1, 2]] * 5, "<u4")
+        with self.assertRaisesRegex(ValueError, "Invalid indexed"):
+            produce(fig)
+
+    def test_numbered_library_and_thumbnails(self):
+        with TemporaryDirectory() as temp, patch("forge.catalog.LIBRARY", Path(temp)):
+            (Path(temp) / "Sun.forge.json").write_text(json.dumps(artwork()))
+            entry = {"number": 1, "name": "Sun", "aliases": ["Sunny"]}
+            (Path(temp) / "catalog.json").write_text(
+                json.dumps({"items": [entry, entry, {"number": 2, "name": "Moon"}]})
+            )
+            self.assertEqual([i["name"] for i in library({})["items"]], ["Sun"])
+            (Path(temp) / "previews.json").write_text(
+                json.dumps({"Sun": "iVBORw0KGgo", "Moon": "iVBORw0KGgo"})
+            )
+            self.assertEqual(list(library({"previews": True})), ["Sun"])
+
     def test_trace_and_color_stack(self):
         src = artwork()
         mask = ink(raster(src), "auto", 25)
