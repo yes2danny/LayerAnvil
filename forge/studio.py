@@ -26,6 +26,7 @@ ASSETS = {
     "/discover": "discover.html",
     "/discover.css": "discover.css",
     "/discover.js": "discover.js",
+    "/printed-forms.png": "printed-forms.png",
     "/anvil.svg": "anvil.svg",
     "/orbit": "index.html",
     "/generate": "generate.html",

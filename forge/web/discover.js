@@ -45,13 +45,19 @@ function updateLinks() {
     : "Review in Bambuddy \u2197";
   button.removeAttribute("href");
   el("source").removeAttribute("href");
-  if (!selected) return;
+  if (!selected) {
+    el("linkStatus").textContent = "";
+    return;
+  }
   const { model, profile } = selected;
   el("chosen").textContent =
     "Model " + model + (profile ? " \u00b7 Profile " + profile : "");
-  el("explain").textContent = profile
-    ? "Bambuddy will check the selected profile when you choose Resolve."
-    : "This link has no profile number. Choose the intended profile in Bambuddy after resolving.";
+  el("linkStatus").textContent = el("chosen").textContent;
+  el("explain").textContent =
+    (profile
+      ? "Choose Resolve in Bambuddy to verify this profile on MakerWorld."
+      : "This link has no profile number. Choose Resolve in Bambuddy, then select a profile on the listing.") +
+    " Downloads require a Bambu sign-in.";
   el("source").href =
     "https://makerworld.com/en/models/" +
     model +
@@ -74,6 +80,7 @@ async function refresh() {
     el("presets").replaceChildren(
       ...names.map((name) => {
         const li = document.createElement("li");
+        if (state.presets.length) li.className = "installed";
         li.textContent = name;
         return li;
       }),
@@ -83,16 +90,18 @@ async function refresh() {
     el("presets").textContent = "Could not check this PC.";
   }
   setup = ready && state.companion === "setup";
-  el("buddyStatus").textContent = !ready
-    ? "Bambuddy is offline"
-    : setup
-      ? "Set up Bambuddy"
-      : state.companion === "configured"
-        ? "Bambuddy is ready"
-        : "Bambuddy is running";
+  const status = ready ? state.companion : "offline";
+  el("buddyStatus").dataset.state = status;
+  el("buddyStatus").textContent =
+    {
+      offline: "Offline",
+      setup: "Setup needed",
+      configured: "Ready",
+      unknown: "Running",
+    }[status] || "Running";
   el("openCompanion").hidden = !ready;
   el("hint").textContent = !ready
-    ? "Run Start LayerAnvil Discover on this PC to use the companion. Local 3MF checks still work."
+    ? "Run Start LayerAnvil Discover.cmd to review links in Bambuddy. You can inspect files offline."
     : setup
       ? "Create a local login in Bambuddy. If you start with a link, your selection follows you through setup."
       : "Check a link here, then open it in Bambuddy. Sign in locally if prompted.";
@@ -110,6 +119,7 @@ document.addEventListener("visibilitychange", onReturn);
 el("link").oninput = () => {
   revision++;
   selected = null;
+  el("link").removeAttribute("aria-invalid");
   el("linkError").textContent = "";
   updateLinks();
 };
@@ -120,10 +130,12 @@ el("linkForm").onsubmit = async (event) => {
   try {
     const result = await request("selection", { url: el("link").value });
     if (current !== revision) return;
+    el("link").removeAttribute("aria-invalid");
     selected = result;
   } catch (error) {
     if (current !== revision) return;
     selected = null;
+    el("link").setAttribute("aria-invalid", "true");
     el("linkError").textContent = error.message;
   }
   updateLinks();
@@ -178,16 +190,40 @@ function renderSettings(table, settings, partial = false) {
     table.append(term, desc);
   }
 }
-el("project").onchange = async () => {
+const project = el("project");
+const zone = el("dropzone");
+project.onchange = () => reviewFiles(project.files);
+zone.ondragover = (event) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+  zone.classList.add("dragging");
+};
+zone.ondragleave = (event) => {
+  if (!zone.contains(event.relatedTarget)) zone.classList.remove("dragging");
+};
+zone.ondrop = (event) => {
+  event.preventDefault();
+  zone.classList.remove("dragging");
+  reviewFiles(event.dataTransfer.files);
+};
+
+async function reviewFiles(files) {
   upload?.abort();
   upload = new AbortController();
   const { signal } = upload;
-  const file = el("project").files[0];
+  const count = files.length;
+  const file = files[0];
+  // Allow choosing the same local file again after editing it in the slicer.
+  project.value = "";
+  project.removeAttribute("aria-invalid");
   el("report").hidden = true;
   el("fileError").textContent = "";
   el("fileStatus").textContent = file ? "Checking saved settings\u2026" : "";
+  el("fileStatus").className = "small";
   if (!file) return;
   try {
+    if (count !== 1) throw Error("Choose one 3MF file at a time.");
+    if (!/\.3mf$/i.test(file.name)) throw Error("Choose a 3MF project file.");
     if (!file.size || file.size > 64 * 1024 * 1024)
       throw Error("Choose a 3MF up to 64 MiB.");
     const settings = await request("review", file, signal);
@@ -223,12 +259,21 @@ el("project").onchange = async () => {
     note.textContent = scoped
       ? "Highlighted object or part settings can limit support. Check the affected overhangs in the sliced preview."
       : "The project defaults can limit support. Check the sliced preview for any areas without overrides.";
+    el("skip").hidden = settings.objects.length === 0;
     el("fileName").textContent = file.name;
+    el("fileStatus").className = "sr";
+    el("fileStatus").textContent =
+      "Settings loaded for " +
+      file.name +
+      ". " +
+      el("reviewNote").textContent +
+      (note.hidden ? "" : " " + note.textContent);
     el("report").hidden = false;
   } catch (error) {
-    if (!signal.aborted) el("fileError").textContent = error.message;
-  } finally {
-    if (!signal.aborted) el("fileStatus").textContent = "";
+    if (signal.aborted) return;
+    project.setAttribute("aria-invalid", "true");
+    el("fileError").textContent = error.message;
+    el("fileStatus").textContent = "";
   }
-};
+}
 refresh();
