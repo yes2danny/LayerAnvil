@@ -1,0 +1,110 @@
+"""Generate and verify a print kit. See python -m forge --help."""
+
+import json
+import shutil
+from pathlib import Path
+
+import trimesh
+
+from . import maze
+from .cad import Design, mesh
+from .plate import plate
+from .verify import validate
+
+
+def moves(path):
+    result = []
+    for dx, dy, count in maze.runs(path):
+        if dx:
+            verb = "Counterclockwise" if dx > 0 else "Clockwise"
+            result.append(
+                f"{verb} {maze.ANGLE * count} degrees ({count} tick{'s' if count != 1 else ''})"
+            )
+        else:
+            verb = "Lift" if dy > 0 else "Lower"
+            result.append(f"{verb} {maze.PITCH * count} mm")
+    return result
+
+
+def guide(d, label):
+    path = d.maze.path
+
+    def section(cells):
+        lines = []
+        pos = 0
+        for i, (step, (_, _, n)) in enumerate(zip(moves(cells), maze.runs(cells)), 1):
+            pos += n
+            x, y = cells[pos]
+            lines.append(
+                f"{i:2}. {step:36} {x:2}           {y * maze.PITCH + 0.6:4.1f} mm"
+            )
+        return "\n".join(lines)
+
+    return f"""OPENFORGE   /   {label}   /   SPOILERS
+Hold the base fixed. Look DOWN onto the decorated top. Move the LID.
+Count base ticks counterclockwise from the wide groove (tick 0).
+Gap = distance from top of base flange to bottom of lid, approximately.
+Use light pressure. Clearance gives a little play at each stop.
+A turn can end at a junction before a hard stop. Aim for the tick.
+
+ASSEMBLE AND LOCK
+Line up the two wide grooves. Lower straight to the first stop
+(about {(d.maze.rows - 1) * maze.PITCH + 0.6:.1f} mm gap). Then follow the list.
+
+    Motion                               End tick     Gap
+{section(path[::-1])}
+
+OPEN
+Start with the lid seated, marks aligned.
+
+    Motion                               End tick     Gap
+{section(path)}
+    Lift straight off.
+"""
+
+
+def build(folder, seed=847291, level="classic", gap=0.35):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    label = f"Orbit {level} {seed} / {gap:.2f} mm"
+    d = Design(maze.generate(seed, level), gap)
+    report = {
+        "seed": seed,
+        "level": level,
+        "radial_clearance_mm": gap,
+        "diameter_mm": 66,
+        "height_mm": round(d.top, 2),
+        "cavity_diameter_mm": 48,
+        "cavity_depth_mm": round(d.height - 2.6, 2),
+        "moves": len(maze.runs(d.maze.path)),
+        "plates": {},
+    }
+    for name, design in (("01-fit", Design(maze.coupon(), gap)), ("02-orbit", d)):
+        solids = design.printable()
+        test = validate(design, solids["core"])
+        parts = {}
+        for key, solid in solids.items():
+            part = name + "-" + key
+            file = folder / (part + ".stl")
+            parts[part] = mesh(solid)
+            parts[part].export(file)
+            readback = trimesh.load_mesh(file)
+            if not readback.is_volume or abs(readback.volume - solid.volume()) > 0.05:
+                raise ValueError(f"STL validation failed on {part}")
+            test[key] = {
+                "triangles": len(readback.faces),
+                "solid_cm3": round(readback.volume / 1000, 2),
+            }
+        plate(parts, folder / (name + ".3mf"))
+        report["plates"][name] = test
+    (folder / "SPOILER.txt").write_text(guide(d, label), encoding="utf8")
+    (folder / "checks.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+    root = Path(__file__).resolve().parent.parent
+    for f in (
+        root / "LICENSE",
+        root / "docs" / "PRINT.md",
+        root / "LICENSES" / "CC-BY-NC-SA-4.0.txt",
+    ):
+        if f.resolve() != (folder / f.name).resolve():
+            shutil.copyfile(f, folder / f.name)
+    return report

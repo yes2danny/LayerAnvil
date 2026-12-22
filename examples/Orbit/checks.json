@@ -1,0 +1,36 @@
+{
+  "seed": 847291,
+  "level": "classic",
+  "radial_clearance_mm": 0.35,
+  "diameter_mm": 66,
+  "height_mm": 59.4,
+  "cavity_diameter_mm": 48,
+  "cavity_depth_mm": 53.4,
+  "moves": 15,
+  "plates": {
+    "01-fit": {
+      "clear_sweeps": 2,
+      "blocked_probes": 2,
+      "core": {
+        "triangles": 7834,
+        "solid_cm3": 16.24
+      },
+      "lid": {
+        "triangles": 5998,
+        "solid_cm3": 6.07
+      }
+    },
+    "02-orbit": {
+      "clear_sweeps": 50,
+      "blocked_probes": 50,
+      "core": {
+        "triangles": 17910,
+        "solid_cm3": 47.78
+      },
+      "lid": {
+        "triangles": 19434,
+        "solid_cm3": 34.11
+      }
+    }
+  }
+}

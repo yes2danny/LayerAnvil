@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenForge • Orbit</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <svg
+        width="38"
+        height="38"
+        viewBox="0 0 40 40"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+      >
+        <path d="M20 37 5 28V12L20 3l15 9v16l-9 5V16l-6-3-6 3v7l6 3v-7" />
+      </svg>
+      <strong>OpenForge</strong><span class="sep">/</span
+      ><span> Puzzle studio</span>
+      <small class="online">● &nbsp; LOCAL</small>
+    </header>
+    <main>
+      <section id="viewport">
+        <div class="tools" role="group" aria-label="Display mode">
+          <button data-mode="parts" aria-pressed="true">Parts</button>
+          <button data-mode="closed" aria-pressed="false">Assembled</button>
+          <button data-mode="solve" aria-pressed="false">Solution</button>
+        </div>
+        <canvas
+          aria-label="3D preview. Drag to rotate and scroll to zoom."
+        ></canvas>
+        <div class="help">
+          <span>Drag to rotate &nbsp; / &nbsp; Scroll to zoom</span
+          ><button id="reset">Reset view</button>
+        </div>
+        <div id="walk" hidden>
+          <div>
+            <button id="prev" aria-label="Previous step">−</button
+            ><input
+              type="range"
+              aria-label="Solution step"
+              id="step"
+              min="0"
+              value="0"
+            /><button id="next" aria-label="Next step">+</button>
+          </div>
+          <div id="pose"></div>
+        </div>
+        <div id="status" role="status">Building the first pair…</div>
+      </section>
+      <aside>
+        <small>01 &nbsp; / &nbsp; TWIST MAZE</small>
+        <h1>Orbit</h1>
+        <p>
+          Two pins, one hidden route. Twist and lift the lid to open the vault.
+        </p>
+        <form>
+          <label for="seed">Maze seed</label>
+          <div class="row">
+            <input
+              type="number"
+              id="seed"
+              min="0"
+              max="999999999"
+              required
+              value="847291"
+            /><button type="button" id="shuffle">Shuffle</button>
+          </div>
+          <label for="level">Difficulty</label>
+          <select id="level">
+            <option value="mini">Mini · 4 levels</option>
+            <option value="classic" selected>Classic · 5 levels</option>
+            <option value="expert">Expert · 7 levels</option>
+          </select>
+          <label for="gap"
+            >Radial clearance <output id="gapLabel">0.35 mm</output></label
+          >
+          <input
+            type="range"
+            id="gap"
+            min=".25"
+            max=".55"
+            value=".35"
+            step=".05"
+          />
+          <button type="submit" id="build">Generate puzzle</button>
+        </form>
+        <div id="stats">Checking the model…</div>
+        <a id="save" hidden>Download print kit &nbsp; ↓</a>
+        <p class="note">
+          Print the fit rings first. Each ZIP includes 2 plates, 4 STLs, checks,
+          a print guide and a separate solution.
+        </p>
+      </aside>
+    </main>
+    <footer>
+      OpenForge by yes2danny &nbsp; / &nbsp; Noncommercial use &nbsp; / &nbsp;
+      Hardware prototype
+    </footer>
+  </body>
+</html>
