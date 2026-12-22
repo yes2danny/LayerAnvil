@@ -2,9 +2,11 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.6.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.6.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
+[Download OpenForge 0.7.1 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.7.1/OpenForge-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/OpenForge/releases/tag/v0.7.1) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
 
 Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
+
+**New in 0.7.1** — Export five-color X2D projects using a local profile. The optional light undercoat now stays inside each color region to reduce show-through at seams. If you’re upgrading, copy your existing `library` folder beside the new executable to keep your designs, previews and printer profiles.
 
 ![A layered Sprout keychain in the OpenForge generator](docs/generator.png)
 
