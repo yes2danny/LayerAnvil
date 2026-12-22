@@ -437,3 +437,21 @@
     font-size: 17px;
   }
 }
+#discover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--soft);
+  color: var(--teal);
+  padding: 15px 20px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+#discover:hover strong {
+  text-decoration: underline;
+}
+#discover b {
+  font-size: 19px;
+}

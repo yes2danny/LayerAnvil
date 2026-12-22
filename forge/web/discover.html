@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Discover · LayerAnvil</title>
+    <link rel="icon" type="image/svg+xml" href="/anvil.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="discover.css" />
+    <script type="module" src="discover.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><img src="/anvil.svg" width="36" height="36" alt="" />LayerAnvil</a
+      >
+      <a class="repo actions" href="/">← Studio</a>
+    </header>
+    <main>
+      <div class="eyebrow">DISCOVER &nbsp; / &nbsp; 01</div>
+      <h1>Find your next print</h1>
+      <p>Pick a community profile or inspect a project you already have.</p>
+      <div class="layout">
+        <div class="work">
+          <section>
+            <h2>MakerWorld</h2>
+            <p>
+              Browse models, remixes and print profiles. Choose the profile you
+              want and copy its full link.
+            </p>
+            <a
+              class="browse"
+              target="_blank"
+              rel="noopener noreferrer"
+              href="https://makerworld.com/en"
+              >Browse MakerWorld ↗</a
+            >
+            <form id="linkForm">
+              <label for="link">Model or profile link</label>
+              <div class="entry">
+                <input
+                  id="link"
+                  maxlength="4096"
+                  autocomplete="off"
+                  inputmode="url"
+                  required
+                  placeholder="https://makerworld.com/en/models/…"
+                />
+                <button class="primary">Check link</button>
+              </div>
+            </form>
+            <p class="warning" id="linkError" role="alert"></p>
+            <div id="choice" hidden>
+              <div class="eyebrow">LINK DETAILS</div>
+              <h3 id="chosen"></h3>
+              <p id="explain"></p>
+              <div class="links">
+                <a
+                  id="send"
+                  class="browse"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  hidden
+                  >Review in Bambuddy ↗</a
+                >
+                <a id="source" target="_blank" rel="noopener noreferrer"
+                  >View original ↗</a
+                >
+              </div>
+              <p id="unavailable" hidden>
+                Start the local companion, then choose Refresh.
+              </p>
+            </div>
+          </section>
+          <section>
+            <h2>Inspect a downloaded 3MF</h2>
+            <p>
+              Check the creator’s saved settings on this PC. Choose a project
+              file up to 64 MiB. Nothing is saved or sent to the printer.
+            </p>
+            <input
+              type="file"
+              id="project"
+              accept=".3mf"
+              aria-label="Choose 3MF project"
+            />
+            <p id="fileError" class="warning" role="alert"></p>
+            <div id="report" hidden>
+              <h3 id="fileName"></h3>
+              <p id="reviewNote"></p>
+              <div id="overrides"></div>
+              <h3>Project defaults</h3>
+              <dl id="values"></dl>
+              <p>
+                Object settings take priority over project defaults. Other
+                changes may apply to individual parts. Check overhangs, support
+                contact and filament assignments in the sliced preview.
+              </p>
+            </div>
+          </section>
+        </div>
+        <div class="work">
+          <section class="target">
+            <div class="eyebrow">TARGET PRINTER</div>
+            <h2>Bambu Lab X2D</h2>
+            <p>Installed Bambu Studio presets</p>
+            <ul id="presets">
+              <li>Checking this PC…</li>
+            </ul>
+            <p>
+              Presets come from disk. Check the actual nozzles, plate and AMS
+              slots before slicing.
+            </p>
+          </section>
+          <section>
+            <div class="eyebrow">LOCAL COMPANION</div>
+            <h2 id="buddyStatus" role="status">Checking Bambuddy…</h2>
+            <p id="hint">The companion runs separately on this computer.</p>
+            <div class="links">
+              <button id="refresh">Refresh</button>
+              <a
+                id="openCompanion"
+                href="http://127.0.0.1:18483/"
+                hidden
+                target="_blank"
+                rel="noopener noreferrer"
+                >Open Bambuddy &#8599;</a
+              >
+              <a
+                id="guide"
+                href="https://github.com/yes2danny/bambuddy/blob/codex/layeranvil-handoff/LAYERANVIL.md"
+                rel="noopener noreferrer"
+                target="_blank"
+                >Setup guide ↗</a
+              >
+            </div>
+            <p>
+              Checking a link stays local. In Bambuddy, Resolve contacts
+              MakerWorld. Downloads require a Bambu sign-in there.
+            </p>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <span>Profile review only · No printer connection</span
+      ><span>LAYERANVIL &nbsp; 0.8.11 &nbsp; / &nbsp; 08L</span>
+    </footer>
+  </body>
+</html>

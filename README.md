@@ -2,6 +2,10 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
+**[Discover preview · 08L](docs/build_08l.md)** — Open Discover from the studio home page. Browse MakerWorld in your browser, paste a full model or profile link, and check the selection locally. A downloaded Bambu project 3MF can be inspected offline without a printer or account. This shows project defaults and selected per-object support overrides. Verify part settings, nozzle, plate and AMS assignments in the slicer.
+
+For link review, run the optional [Bambuddy companion](https://github.com/yes2danny/bambuddy/blob/codex/layeranvil-handoff/LAYERANVIL.md) on the same computer. Choose Refresh, then Open Bambuddy to finish its local setup and sign in. Return to Discover and choose Review in Bambuddy, then Resolve. The companion has its own license, account setup and data. LayerAnvil receives no login or printer code. The website and Resolve need internet access. Printer controls and remote access are outside this preview.
+
 **[MacBook and iPhone development starts here](MACBOOK_HANDOFF.md)** · [Build 08K](docs/build_08k.md) · [Support settings and tests](docs/build_08j.md)
 
 [Download LayerAnvil 0.8.10 for Windows x64](https://github.com/yes2danny/LayerAnvil/releases/download/v0.8.10/LayerAnvil-Windows-x64-Rust-0.8.10.zip) · [Release notes, checksum and examples](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.8.10)

@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import parallel, tracing
+from . import discover, parallel, tracing
 from .build import build_project
 from .catalog import library, remember
 from .compression import write_member
@@ -23,6 +23,9 @@ from .workshop import produce
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = {
     "/": "home.html",
+    "/discover": "discover.html",
+    "/discover.css": "discover.css",
+    "/discover.js": "discover.js",
     "/anvil.svg": "anvil.svg",
     "/orbit": "index.html",
     "/generate": "generate.html",
@@ -51,6 +54,9 @@ ASSETS = {
 
 build_lock = Lock()
 NEW = {
+    "/discover/status": "application/json",
+    "/discover/selection": "application/json",
+    "/discover/review": "application/json",
     "/cut-preview": "application/json",
     "/cut-export": "application/zip",
     "/recovery": "application/json",
@@ -92,6 +98,17 @@ def compile_project(project):
 
 
 def render_request(data, endpoint="/build"):
+    if endpoint == "/discover/status":
+        return json.dumps(
+            {
+                "ready": discover.companion_ready(),
+                "presets": discover.installed_presets(),
+            }
+        ).encode()
+    if endpoint == "/discover/selection":
+        return json.dumps(discover.selection(data.get("url"))).encode()
+    if endpoint == "/discover/review":
+        return json.dumps(discover.review(data)).encode()
     if endpoint == "/library":
         return json.dumps(library(data)).encode()
     if endpoint == "/recovery":
@@ -156,17 +173,25 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
+        is_review = self.path == "/discover/review"
+        expected = "application/octet-stream" if is_review else "application/json"
         if (
             self.path not in ("/build", *EXPORTS, *NEW)
             or self.headers.get("Origin") != self.server.url
-            or self.headers.get_content_type() != "application/json"
+            or self.headers.get_content_type() != expected
         ):
             return self.send_error(403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= (12_000_000 if self.path in NEW else 8192):
+            limit = (
+                discover.MAX_PROJECT
+                if is_review
+                else (12_000_000 if self.path in NEW else 8192)
+            )
+            if not 0 < length <= limit:
                 return self.send_error(400)
-            data = json.loads(self.rfile.read(length))
+            raw = self.rfile.read(length)
+            data = raw if is_review else json.loads(raw)
             if (
                 isinstance(data, dict)
                 and data.get("kind") == "product"
