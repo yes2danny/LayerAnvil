@@ -120,18 +120,55 @@ export class Viewer {
     this.shadows = shadows;
     this.gl = canvas.getContext("webgl", { antialias: true, alpha: true });
     this.reset();
-    let drag, start;
-    canvas.onpointerdown = (e) => {
-      start = [e.clientX, e.clientY];
-      canvas.setPointerCapture(e.pointerId);
-      drag = [e.clientX, e.clientY];
+    const points = new Map();
+    const distance = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
+    let tap, frame;
+    const redraw = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        this.draw();
+      });
     };
+    const release = (e) => {
+      if (!points.delete(e.pointerId)) return;
+      tap = null;
+    };
+    canvas.onpointerdown = (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      tap = points.size === 1 ? points.get(e.pointerId) : null;
+    };
+    canvas.onpointermove = (e) => {
+      const prev = points.get(e.pointerId);
+      if (!prev) return;
+      const current = { x: e.clientX, y: e.clientY };
+      if (points.size === 1) {
+        if (tap && distance([tap, current]) > 4) tap = null;
+        points.set(e.pointerId, current);
+        this.az -= (current.x - prev.x) * 0.009;
+        this.tilt = clamp(this.tilt + (current.y - prev.y) * 0.009, -1.57, 1.57);
+      } else {
+        // A pinch changes only the camera. Track all fingers so a lift
+        // can resume rotation without jumping or picking a shape.
+        const before = distance(points.values());
+        points.set(e.pointerId, current);
+        const after = distance(points.values());
+        if (before < 1 || after < 1 || before === after) return;
+        this.zoom = clamp(this.zoom * (after / before), 0.45, 3);
+      }
+      redraw();
+    };
+    canvas.onpointercancel = canvas.onlostpointercapture = release;
     canvas.onpointerup = (e) => {
+      const start = tap;
+      release(e);
       if (
         !start ||
+        !this.gl ||
         !this.onSelect ||
         this.model?.report.kind !== "builder" ||
-        Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4
       )
         return;
       const gl = this.gl,
@@ -150,14 +187,6 @@ export class Viewer {
       );
       this.draw({ picking: false });
       if (pixel[0] && pixel[3] === 255) this.onSelect(pixel[0] - 1);
-    };
-    canvas.onlostpointercapture = () => (drag = null);
-    canvas.onpointermove = (e) => {
-      if (!drag) return;
-      this.az -= (e.clientX - drag[0]) * 0.009;
-      this.tilt = clamp(this.tilt + (e.clientY - drag[1]) * 0.009, -1.57, 1.57);
-      drag = [e.clientX, e.clientY];
-      this.draw();
     };
     canvas.onwheel = (e) => {
       e.preventDefault();

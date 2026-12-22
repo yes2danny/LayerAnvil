@@ -2,7 +2,11 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download LayerAnvil 0.8.1 for Windows x64](https://github.com/yes2danny/LayerAnvil/releases/download/v0.8.1/LayerAnvil-Windows-x64.zip) · [Release notes and checksum](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.8.1) · [Example print kits](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.4.0)
+**[MacBook and iPhone development starts here](MACBOOK_HANDOFF.md)** · [Build 08K](docs/build_08k.md) · [Support settings and tests](docs/build_08j.md)
+
+[Download LayerAnvil 0.8.10 for Windows x64](https://github.com/yes2danny/LayerAnvil/releases/download/v0.8.10/LayerAnvil-Windows-x64-Rust-0.8.10.zip) · [Release notes, checksum and examples](https://github.com/yes2danny/LayerAnvil/releases/tag/v0.8.10)
+
+**Phone status.** Touch rotation, pinch zoom and landscape editing are available in the web interface. The Python and Rust engine still runs on the host computer. Run `python -m tools.iphone_simulator` on a configured Mac to test in Simulator Safari. This release has no standalone iOS app.
 
 Extract the full Windows ZIP and run **LayerAnvil.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
@@ -189,7 +193,7 @@ The Rust pool processes large batches of STL faces, mesh edges and 3MF rows. The
 
 ### Optional Rust artwork and mesh processing
 
-The native extension accelerates image masking, color segmentation, contour runs, ring smoothing and front-view rasterization. Manifold still performs polygon unions, offsets and simplification. Rust also handles binary STL geometry, mesh validation and 3MF mesh XML. ASCII STL input keeps the Trimesh parser. The published 0.8.1 download above predates these changes.
+The native extension accelerates image masking, color segmentation, contour runs, ring smoothing and front-view rasterization. Manifold still performs polygon unions, offsets and simplification. Rust also handles binary STL geometry, mesh validation and 3MF mesh XML. ASCII STL input keeps the Trimesh parser. The 0.8.10 Windows download includes the Rust extension.
 
 From the repository root, use the studio's Python environment with the regular requirements installed. Building the extension needs Rust 1.87+ with Cargo and a system linker (MSVC build tools on Windows). Close the local studio before replacing a loaded extension on Windows.
 
@@ -205,7 +209,7 @@ python -m tools.benchmark_3mf --rounds 10
 
 Restart the studio after building. Without the extension the original Python paths remain available. Set `LAYERANVIL_TRACE=python` to disable native artwork processing, `LAYERANVIL_STL=python` before startup to disable native STL and validation, or `LAYERANVIL_3MF=python` for the original 3MF writer. Use `rust` instead of `python` to require that extension during tests. All benchmarks accept `--json results.json`. The parallel benchmark compares separate one-worker, two-worker and automatic processes, with output parity checks and warm pools. The artwork benchmark clears the trace and preview caches, fixes the mesh backends and compares masks, palette order, polygons and preview bytes after each trial.
 
-For a portable native build use `python tools/windows.py --native` with the Rust documentation component installed for third-party notices. This writes `output/LayerAnvil-Windows-x64-Rust-0.8.9.zip`. Earlier ZIPs stay intact. Users of this package need neither Python nor Rust installed. See [artwork timings](docs/build_08e.md), [STL results](docs/build_08d.md) and [earlier 3MF results](docs/build_08c.md).
+For a portable native build use `python tools/windows.py --native` with the Rust documentation component installed for third-party notices. This writes `output/LayerAnvil-Windows-x64-Rust-0.8.10.zip`. Earlier ZIPs stay intact. Users of this package need neither Python nor Rust installed. See [artwork timings](docs/build_08e.md), [STL results](docs/build_08d.md) and [earlier 3MF results](docs/build_08c.md).
 
 ## Orbit mechanism and validation
 

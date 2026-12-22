@@ -816,3 +816,67 @@ header a {
 header a:hover {
   text-decoration: underline;
 }
+
+/* Make touch targets comfortable without changing print or preview geometry. */
+@media (pointer: coarse) {
+  body main input:not([type="checkbox"], [type="color"], [type="range"]),
+  body main select,
+  body dialog input:not([type="checkbox"], [type="color"], [type="range"]),
+  body dialog select,
+  body.generator #request input {
+    font-size: 16px;
+  }
+  body header .actions button,
+  body #viewport nav button,
+  body #viewport .tools button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* On short, wide touch screens keep the canvas in view while editing. */
+@media (pointer: coarse) and (min-width: 740px) and (max-height: 500px) {
+  body:not(.gallery) main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 322px;
+    min-height: 0;
+  }
+  body:not(.gallery) main #viewport {
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - 60px);
+    min-height: 294px;
+    padding-top: 0;
+  }
+  body:not(.gallery) main #stage {
+    min-height: 0;
+  }
+  body:not(.gallery) main aside {
+    padding: 10px 14px 25px;
+  }
+  body:not(.gallery) #viewport nav {
+    margin: 5px auto 0;
+  }
+  body:not(.gallery) #viewport .summary {
+    margin: 5px auto 8px;
+  }
+  body:not(.gallery) #viewport .tools button {
+    padding-inline: 8px;
+  }
+  body.generator .heading {
+    flex-wrap: wrap;
+  }
+  body.generator .heading h1 {
+    font-size: 22px;
+    margin: 6px 0;
+  }
+  body.generator #request {
+    margin-top: 6px;
+    padding: 3px;
+  }
+  body.generator #summary,
+  body.generator #hint {
+    margin: 4px 8px;
+    gap: 3px 10px;
+  }
+}

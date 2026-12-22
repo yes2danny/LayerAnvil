@@ -197,11 +197,13 @@ class Handler(BaseHTTPRequestHandler):
         )
 
 
-def main():
+def main(*, open_url=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.url = f"http://127.0.0.1:{server.server_port}"
         print("LayerAnvil at", server.url, "- Ctrl+C to stop", flush=True)
-        if not (
+        if open_url is not None:
+            open_url(server.url)
+        elif not (
             os.environ.get("LAYERANVIL_NO_BROWSER")
             or os.environ.get("OPENFORGE_NO_BROWSER")
         ):

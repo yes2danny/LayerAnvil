@@ -10,4 +10,7 @@ node_modules/
 
 library/
 native/target/
+.DS_Store
+xcuserdata/
+DerivedData/
 forge/_layeranvil_mesh*.so

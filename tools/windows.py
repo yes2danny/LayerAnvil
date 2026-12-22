@@ -61,8 +61,11 @@ def bundle(native=False):
             [*args, str(ROOT / "tools" / "portable_entry.py")], cwd=ROOT, check=True
         )
         output = Path(temp) / "LayerAnvil"
-        for file in ("LICENSE", "README.md"):
+        for file in ("LICENSE", "README.md", "MACBOOK_HANDOFF.md"):
             shutil.copyfile(ROOT / file, output / file)
+        shutil.copytree(
+            ROOT / "docs", output / "docs", ignore=shutil.ignore_patterns("*.tmp")
+        )
         shutil.copytree(ROOT / "LICENSES", output / "LICENSES")
         licenses = output / "ThirdParty"
         licenses.mkdir()
@@ -93,7 +96,7 @@ def bundle(native=False):
             "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
             encoding="utf8",
         )
-        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.9" if native else "")
+        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.10" if native else "")
         print(shutil.make_archive(str(target / name), "zip", temp, "LayerAnvil"))
 
 

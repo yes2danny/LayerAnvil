@@ -84,7 +84,9 @@ function syncForm() {
     ? "Checking solid geometry…"
     : dirty
       ? "Generate to apply your changes."
-      : "Drag to rotate. Scroll to zoom.";
+      : matchMedia("(pointer: coarse)").matches
+        ? "Drag to rotate. Pinch to zoom."
+        : "Drag to rotate. Scroll to zoom.";
   all("[data-built]").forEach((el) => (el.disabled = dirty || busy));
   all("[data-mode]").forEach(
     (el) =>
