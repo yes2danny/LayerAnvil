@@ -13,8 +13,10 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from . import parallel, tracing
 from .build import build_project
 from .catalog import library, remember
+from .compression import write_member
 from .project import Project
 from .workshop import produce
 
@@ -57,6 +59,7 @@ NEW = {
     "/collection": "application/zip",
     "/inspect": "application/json",
     "/preview": "application/json",
+    "/support-preview": "application/json",
     "/stl": "model/stl",
     "/plate": "model/3mf",
     "/ams": "model/3mf",
@@ -113,7 +116,7 @@ def render_request(data, endpoint="/build"):
         stream = BytesIO()
         with ZipFile(stream, "w", ZIP_DEFLATED) as z:
             for name, content in files.items():
-                z.writestr(name, content)
+                write_member(z, name, content)
         return stream.getvalue()
     return files[EXPORTS[endpoint][1]]
 
@@ -139,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
         route = self.path.partition("?")[0]
         if route not in ASSETS:
             return self.send_error(404)
+        if route == "/generate" and tracing.native():
+            parallel.start()
         name = ASSETS[route]
         if name.endswith((".png", ".svg")):
             mime = "image/svg+xml" if name.endswith(".svg") else "image/png"
@@ -161,7 +166,14 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= (12_000_000 if self.path in NEW else 8192):
                 return self.send_error(400)
-            result = render_request(json.loads(self.rfile.read(length)), self.path)
+            data = json.loads(self.rfile.read(length))
+            if (
+                isinstance(data, dict)
+                and data.get("kind") == "product"
+                and tracing.native()
+            ):
+                parallel.start()
+            result = render_request(data, self.path)
         except (
             AttributeError,
             ValueError,
@@ -198,6 +210,8 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            parallel.stop()
 
 
 if __name__ == "__main__":

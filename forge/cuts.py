@@ -11,6 +11,7 @@ import manifold3d as m
 import numpy as np
 import trimesh
 
+from . import stl
 from .shapes import number
 from .workshop import project_assembly, recipe
 
@@ -44,9 +45,10 @@ def _on_bed(solid, rotation, name):
     origin = bounds.mean(axis=0)
     origin[2] = bounds[0, 2]
     mesh = _mesh(turned.translate(tuple(-origin)))
-    blob = mesh.export(file_type="stl")
+    blob = stl.dump(mesh)
     # Validate the actual float32 triangle soup the slicer receives.
-    check = trimesh.load_mesh(io.BytesIO(blob), file_type="stl")
+    check = stl.load(blob)
+    validation = stl.check(check)
     flat = np.all(np.abs(check.triangles[:, :, 2]) < 1e-5, axis=1)
     contact = float(check.area_faces[flat].sum())
     shells = len(solid.decompose())
@@ -54,8 +56,8 @@ def _on_bed(solid, rotation, name):
     if shells != 1:
         label = {"part-a": "A", "part-b": "B", "flat-base": "the kept side"}[name]
         issue = f"The cut leaves {shells} separate pieces in {label}."
-    elif not check.is_volume or not np.isclose(
-        check.volume, solid.volume(), rtol=1e-5, atol=0.01
+    elif not validation.is_volume or not np.isclose(
+        validation.volume, solid.volume(), rtol=1e-5, atol=0.01
     ):
         issue = "This cut fails the STL mesh check."
     elif contact <= 0 or abs(check.bounds[0, 2]) > 1e-5:
@@ -70,9 +72,9 @@ def _on_bed(solid, rotation, name):
         {
             "file": name + ".stl",
             "dimensions": check.extents.round(2).tolist(),
-            "volume_mm3": round(float(check.volume), 4),
+            "volume_mm3": round(float(validation.volume), 4),
             "contact_mm2": round(contact, 3),
-            "watertight": bool(check.is_watertight),
+            "watertight": bool(validation.is_watertight),
             "shells": shells,
         },
         issue,
@@ -148,7 +150,7 @@ def _scene(report, checked, halves, view):
     return {
         "report": {"kind": "cut", "dimensions": mesh.extents.tolist()},
         "colors": runs,
-        "model": base64.b64encode(mesh.export(file_type="stl")).decode("ascii"),
+        "model": base64.b64encode(stl.dump(mesh)).decode("ascii"),
     }
 
 

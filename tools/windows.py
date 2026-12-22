@@ -1,5 +1,6 @@
 """Run from a clean Windows Python 3.12 environment with PyInstaller installed."""
 
+import argparse
 import shutil
 import subprocess
 import sys
@@ -10,9 +11,16 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def bundle():
+def bundle(native=False):
     if sys.platform != "win32":
         raise SystemExit("Run this script on Windows.")
+    if native:
+        if __package__:
+            from . import build_native
+        else:
+            import build_native
+
+        build_native.build()
     target = ROOT / "output"
     target.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=target) as temp:
@@ -40,6 +48,8 @@ def bundle():
             "--collect-data",
             "trimesh",
         ]
+        if not native:
+            args += ["--exclude-module", "forge._layeranvil_mesh"]
         for source, dest in [
             ("forge/web", "forge/web"),
             ("docs/PRINT.md", "docs"),
@@ -56,6 +66,10 @@ def bundle():
         shutil.copytree(ROOT / "LICENSES", output / "LICENSES")
         licenses = output / "ThirdParty"
         licenses.mkdir()
+        if native:
+            if not list(output.rglob("_layeranvil_mesh*.pyd")):
+                raise RuntimeError("Missing Rust extension in portable app")
+            build_native.copy_notices(licenses / "Rust")
         shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")
         for name in (
             "manifold3d",
@@ -79,12 +93,15 @@ def bundle():
             "Extract the entire folder and run LayerAnvil.exe. Keep the console open while using the studio in your browser. Close the console to stop. No separate Python install is needed. See LICENSE and ThirdParty for notices.",
             encoding="utf8",
         )
-        print(
-            shutil.make_archive(
-                str(target / "LayerAnvil-Windows-x64"), "zip", temp, "LayerAnvil"
-            )
-        )
+        name = "LayerAnvil-Windows-x64" + ("-Rust-0.8.9" if native else "")
+        print(shutil.make_archive(str(target / name), "zip", temp, "LayerAnvil"))
 
 
 if __name__ == "__main__":
-    bundle()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--native",
+        action="store_true",
+        help="Build with Rust mesh, artwork and compression support",
+    )
+    bundle(parser.parse_args().native)

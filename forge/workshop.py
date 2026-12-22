@@ -12,11 +12,14 @@ import manifold3d as m
 import numpy as np
 import trimesh
 
+from . import stl as mesh_io
+from .compression import write_member
 from .figures import creature
 from .flat import height_map, keychain
 from .plate import plate
 from .products import PRODUCTS, product
 from .shapes import assemble, decode_stl
+from .supports import enabled, plate_settings, survey
 
 KINDS = ("product", "keychain", "relief", "creature", "builder")
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,8 +87,8 @@ def generate(key):
     painted = getattr(assembly, "painted", False)
     raw = solid.calculate_normals(52).to_mesh() if painted else solid.to_mesh()
     mesh = trimesh.Trimesh(raw.vert_properties[:, :3], raw.tri_verts, process=False)
-    blob = mesh.export(file_type="stl")
-    readback = trimesh.load_mesh(io.BytesIO(blob), file_type="stl")
+    blob = mesh_io.dump(mesh)
+    readback = mesh_io.check(mesh_io.load(blob))
     shells = len(solid.decompose())
     issue = ""
     if shells != 1:
@@ -98,12 +101,13 @@ def generate(key):
         issue = "Reduce the largest dimension to 220 mm for the standard plate."
     elif min(mesh.extents) < 0.4:
         issue = "Increase thickness to at least 0.4 mm."
+    volume = mesh_io.volume(mesh)
     code = hashlib.sha256(key.encode()).hexdigest()[:8].upper()
     report = {
         "code": code,
         "kind": kind,
         "dimensions": [round(float(d), 2) for d in mesh.extents],
-        "solid_cm3": round(float(mesh.volume) / 1000, 2),
+        "solid_cm3": round(volume / 1000, 2),
         "triangles": len(mesh.faces),
         "shells": shells,
         "watertight": bool(readback.is_watertight),
@@ -148,9 +152,9 @@ def generate(key):
             count += len(material.tri_verts)
             runs.append([count, band["color"], -1])
         artwork = trimesh.util.concatenate(parts)
-        if not np.isclose(artwork.volume, mesh.volume, rtol=1e-5, atol=0.03):
+        if not np.isclose(mesh_io.volume(artwork), volume, rtol=1e-5, atol=0.03):
             raise ValueError("Color regions do not fill the face. Adjust the outline.")
-        result["model"] = base64.b64encode(artwork.export(file_type="stl")).decode()
+        result["model"] = base64.b64encode(mesh_io.dump(artwork)).decode()
         result["colors"] = runs
     if painted:
         values = raw.vert_properties
@@ -179,6 +183,18 @@ def produce(project, endpoint="/preview"):
     if endpoint == "/collection":
         return collection(project)
     preview, report, stl = generate(key)
+    if endpoint == "/support-preview":
+        if not report["issue"] and enabled(project):
+            scan = survey(stl)
+            data = json.loads(preview)
+            data["supports"] = {
+                "description": scan.describe(),
+                "reinforced": scan.reinforce,
+                "faces": scan.count,
+                "mask": scan.mask,
+            }
+            return json.dumps(data).encode()
+        return preview
     if endpoint == "/preview":
         return preview
     if report["issue"]:
@@ -194,10 +210,11 @@ def produce(project, endpoint="/preview"):
         if not report.get("steps"):
             raise ValueError("Choose a flat color product.")
         return bambu(project["settings"], report, layer_files(project["settings"]))
-    mesh = trimesh.load_mesh(io.BytesIO(stl), file_type="stl")
+    mesh = mesh_io.load(stl)
     platefile = io.BytesIO()
     title = report.get("product", kind)
-    plate({title: mesh}, platefile)
+    options = plate_settings(project, stl)
+    plate({title: mesh}, platefile, object_settings=options)
     if endpoint == "/plate":
         return platefile.getvalue()
     guidance = {
@@ -207,9 +224,25 @@ def produce(project, endpoint="/preview"):
         "keychain": "Print flat with the text facing up. Try a filament swap above the base for raised letters. Fit-check the ring before use.",
         "relief": "Print with the flat back on the bed. Fine details depend on the image sampling grid and nozzle width.",
     }[kind]
+    settings_note = "No printer settings are included."
+    if options:
+        settings_note = "No printer or filament profile is included."
+        guidance = (
+            f"Open {title}.3mf in Bambu Studio to request automatic tree supports. "
+            f"{survey(stl).describe()} Slice in the exported orientation. "
+            "Check the support paths under projecting details in Preview. "
+            "For STL or slicers that ignore object settings, enable supports manually. "
+            "Remove supports carefully after printing."
+        )
+        if kind == "creature":
+            guidance += (
+                " Print upright on the plinth. Check the paws, nose, cheeks and ears."
+            )
+        if "wall_generator" in options:
+            guidance += " Use Classic walls to keep the horn tip layers continuous."
     guide = f"""LayerAnvil / {title} / {report["code"]}
 
-The main STL and {title}.3mf contain the same single solid in millimetres. Choose one for a single filament.\nNo printer settings are included.
+The main STL and {title}.3mf contain the same single solid in millimetres. Choose one for a single filament.\n{settings_note}
 {guidance}
 
 Open design.forge.json in LayerAnvil to edit this model.
@@ -225,10 +258,10 @@ A closed mesh is a digital check. Physical fit, durability and print quality sti
             ("checks.json", json.dumps(report, indent=2)),
             ("PRINT.txt", guide),
         ]:
-            bundle.writestr(name, body)
+            write_member(bundle, name, body)
         if report.get("steps"):
             for name, blob in layer_files(project["settings"]).items():
-                bundle.writestr(name, blob)
+                write_member(bundle, name, blob)
         for path in ("LICENSE", "LICENSES/CC-BY-NC-SA-4.0.txt"):
             bundle.write(ROOT / path, path)
     return stream.getvalue()
@@ -276,8 +309,9 @@ def layer_files(settings):
     for i, (solid, step) in enumerate(zip(model.layers, model.steps, strict=True), 1):
         raw = solid.translate(tuple(-origin)).to_mesh()
         mesh = trimesh.Trimesh(raw.vert_properties[:, :3], raw.tri_verts, process=False)
-        blob = mesh.export(file_type="stl")
-        check = trimesh.load_mesh(io.BytesIO(blob), file_type="stl")
+        blob = mesh_io.dump(mesh)
+        component = mesh_io.load(blob)
+        check = mesh_io.check(component)
         if not check.is_volume or not np.isclose(
             check.volume, solid.volume(), atol=0.01, rtol=1e-5
         ):
@@ -286,7 +320,7 @@ def layer_files(settings):
             )
         name = f"{i:02d}-{step['color'][1:]}"
         result[f"colors/{name}.stl"] = blob
-        components[name] = check
+        components[name] = component
     out = io.BytesIO()
     plate(components, out, colors=[s["color"] for s in model.steps])
     result["layered.3mf"] = out.getvalue()
@@ -309,7 +343,7 @@ def collection(project):
             with ZipFile(io.BytesIO(payload)) as child:
                 summary[name] = json.loads(child.read("checks.json"))
                 for item in child.namelist():
-                    bundle.writestr(name + "/" + item, child.read(item))
+                    write_member(bundle, name + "/" + item, child.read(item))
         if all("skipped" in entry for entry in summary.values()):
             raise ValueError(next(iter(summary.values()))["skipped"])
         bundle.writestr("collection.json", json.dumps(summary, indent=2))

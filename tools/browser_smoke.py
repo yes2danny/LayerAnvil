@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,29 +12,32 @@ from threading import Thread
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from playwright.sync_api import sync_playwright
-
 
 @contextmanager
-def studio():
+def studio(portable=None, *, profiles=None):
     # Never read or replace real drafts during automated edits, including
     # the portable app test (the child inherits this environment variable).
     with (
         tempfile.TemporaryDirectory() as folder,
         patch.dict(os.environ, LAYERANVIL_RECOVERY_DIR=folder),
-        _studio() as url,
+        _studio(portable, profiles) as url,
     ):
         yield url
 
 
 @contextmanager
-def _studio():
-    if len(sys.argv) == 2:
+def _studio(portable, profiles):
+    if portable is not None:
         # Use a separate directory, with no source or working Python on PATH.
         with tempfile.TemporaryDirectory() as root:
-            with ZipFile(sys.argv[1]) as bundle:
+            with ZipFile(portable) as bundle:
                 bundle.extractall(root)
             exe = Path(root) / "LayerAnvil" / "LayerAnvil.exe"
+            if profiles is not None:
+                library = exe.parent / "library"
+                library.mkdir(exist_ok=True)
+                for name in ("ams-profile.json", "ams-profile-5.json"):
+                    shutil.copyfile(Path(profiles) / name, library / name)
             with subprocess.Popen(
                 [str(exe)],
                 cwd=root,
@@ -210,9 +214,35 @@ def workshop(page, url):
     assert page.inner_text("#height") == "6 mm"
     open_tool("creature")
     ready()
+    assert "Reinforced trees" in page.inner_text("#supportDetail")
+    page.click("#undersides")
+    assert page.is_visible("#mapKey") and page.is_disabled("#mono")
+    page.click("#undersides")
+    assert page.is_hidden("#mapKey") and page.is_enabled("#mono")
     page.select_option("#field-ears", "round")
+    ready()
+    for supported in (True, False):
+        if not supported:
+            page.uncheck("#field-treeSupports")
+            ready()
+        assert page.is_checked("#field-treeSupports") == supported
+        assert page.is_visible("#supportPlan") == supported
+        page.click("#export")
+        assert page.is_visible("#creatureNote") and page.is_hidden("#standardNote")
+        assert ("automatic tree" in page.inner_text("#creatureNote")) == supported
+        with page.expect_download() as file:
+            page.click('[data-format="plate"]')
+        with ZipFile(file.value.path()) as plate:
+            assert ("Metadata/model_settings.config" in plate.namelist()) == supported
+        page.click("#close")
+    page.click("#undo")
+    ready()
+    assert page.is_checked("#field-treeSupports")
     page.click("#expand:enabled")
     ready()
+    assert page.is_checked("#field-adaptiveSupports")
+    assert "Small overhangs included" in page.inner_text("#supportDetail")
+    page.click("#undersides")
     page.click("#front")
     page.locator("canvas").click()
     assert page.input_value("#list") != "0"
@@ -221,6 +251,8 @@ def workshop(page, url):
     assert page.inner_text("#name") == "Creature studio"
     open_tool("builder")
     ready()
+    assert not page.is_checked("#field-adaptiveSupports")
+    assert page.is_hidden("#supportPlan")
     page.get_by_text("New blank").click()
     page.select_option("#primitive", "box")
     page.get_by_text("+ Add", exact=True).click()
@@ -383,6 +415,48 @@ def generator(page, url):
     )
 
 
+def thin_details(page, url):
+    from tests.test_precision import drawing
+
+    page.goto(url + "/generate?request=Sprout+stamp")
+    page.wait_for_selector("#bundle:enabled")
+    assert page.is_hidden("#thinDetails")
+    page.set_input_files(
+        "#file",
+        {
+            "name": "Detail.forge.json",
+            "mimeType": "application/json",
+            "buffer": json.dumps(drawing()).encode(),
+        },
+    )
+    page.wait_for_selector("#thinDetails")
+    assert "1 thin detail " in page.inner_text("#thinNote")
+    assert not page.is_checked("#fineWalls")
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if page.is_visible("#ams"):
+        page.click("#reviewWalls")
+        assert page.is_visible("#fineWalls") and not page.is_checked("#fineWalls")
+        assert page.locator("#fineWalls:focus").count() == 1
+        page.check("#fineWalls")
+        page.wait_for_selector("#ams:enabled")
+        assert page.is_hidden("#reviewWalls")
+        assert "Fine walls enabled" in page.inner_text("#thinNote")
+        with page.expect_download() as saved:
+            page.click("#ams")
+        with ZipFile(saved.value.path()) as z:
+            config = json.loads(z.read("Metadata/project_settings.config"))
+            assert config["wall_generator"] == "arachne"
+    else:
+        assert page.is_hidden("#reviewWalls")
+        assert "variable-width" in page.inner_text("#thinNote")
+    page.select_option("#source", "Sprout")
+    page.wait_for_selector("#thinDetails", state="hidden")
+    page.wait_for_selector("#bundle:enabled")
+    assert "Sprout" in page.inner_text("#title")
+    print("Passed thin detail warning, profile handling and mobile layout.")
+
+
 def precision(page, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -441,7 +515,10 @@ def precision(page, url):
 
 
 if __name__ == "__main__":
-    with studio() as url, sync_playwright() as playwright:
+    from playwright.sync_api import sync_playwright
+
+    portable = sys.argv[1] if len(sys.argv) == 2 else None
+    with studio(portable) as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             channel="chrome", headless=True, args=["--enable-unsafe-swiftshader"]
         )
@@ -454,6 +531,7 @@ if __name__ == "__main__":
         workshop(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         generator(browser.new_page(viewport={"width": 1360, "height": 860}), url)
         precision(browser.new_page(viewport={"width": 1360, "height": 860}), url)
+        thin_details(browser.new_page(), url)
         from tools.cut_smoke import exercise as exercise_cuts
 
         exercise_cuts(browser.new_page(viewport={"width": 1360, "height": 860}), url)

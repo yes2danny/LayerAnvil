@@ -75,6 +75,17 @@
           accept="image/png,image/jpeg,image/webp"
           hidden
         /><input id="stl" type="file" accept=".stl" hidden />
+        <section id="supportPlan" hidden aria-label="Adaptive support plan">
+          <strong>Bambu Studio · 3MF</strong>
+          <div id="supportDetail" class="note" aria-live="polite"></div>
+          <button class="mini wide" id="undersides" aria-pressed="false">
+            Highlight overhangs
+          </button>
+          <div id="mapKey" class="note" hidden>
+            Orange marks all downward faces above the bed. Check actual tree
+            placement in Bambu Studio after slicing.
+          </div>
+        </section>
         <div id="hint" class="note"></div>
         <button id="openCuts" class="wide" disabled>
           Split or flatten base
@@ -90,7 +101,7 @@
         target="_blank"
         rel="noopener noreferrer"
         >GitHub ↗</a
-      ><span>LAYERANVIL &nbsp; 0.8.1 &nbsp; / &nbsp; 08B</span>
+      ><span>LAYERANVIL &nbsp; 0.8.9 &nbsp; / &nbsp; 08J</span>
     </footer>
     <dialog id="download">
       <div class="row heading">
@@ -109,7 +120,8 @@
         <button data-format="stl">STL ↓</button
         ><button data-format="plate">3MF ↓</button>
       </div>
-      <p>
+      <p id="creatureNote" hidden></p>
+      <p id="standardNote">
         One solid, in millimetres. Preview colors are for design reference. Set
         filament, orientation and supports in your slicer.
       </p>

@@ -16,7 +16,7 @@ const tips = {
   keychain:
     "Printed flat, lettering up. For raised text, try changing filament just above the base.",
   creature:
-    "Your figure includes a flat plinth. Check the chin, ears and paws for support in your slicer.",
+    "Print upright on the plinth. Check the sliced preview under the paws, cheeks and ears.",
   relief:
     "Darker pixels rise higher. Images stay local. Your project saves a sampled grayscale copy, up to 160 pixels on the long side.",
   builder:
@@ -336,6 +336,19 @@ function control(
 function group(parent = panel) {
   return node("div", parent, undefined, "group");
 }
+function supportsEnabled() {
+  if (project.kind === "creature") return settings().treeSupports !== false;
+  return project.kind === "builder" && settings().adaptiveSupports === true;
+}
+function supportToggle(key) {
+  const target = settings();
+  const label = node("label", panel, "Adaptive tree supports · 3MF", "lock");
+  const toggle = node("input", label);
+  toggle.type = "checkbox";
+  toggle.id = "field-" + key;
+  toggle.checked = supportsEnabled();
+  toggle.onchange = () => edit(() => (target[key] = toggle.checked));
+}
 function controls() {
   panel.replaceChildren();
   const k = project.kind,
@@ -369,6 +382,7 @@ function controls() {
     const a = group();
     control(a, "Height · mm", p, "height", [35, 135, 1]);
     control(a, "Coat color", p, "color", "color");
+    supportToggle("treeSupports");
     button(
       panel,
       "Edit individual shapes →",
@@ -378,7 +392,11 @@ function controls() {
           project = {
             version: 1,
             kind: "builder",
-            settings: { items: structuredClone(model.shapes) },
+            settings: {
+              items: structuredClone(model.shapes),
+              adaptiveSupports: p.treeSupports !== false,
+              classicWalls: p.accessory === "horn",
+            },
           };
           selection = 0;
         }, true);
@@ -415,7 +433,10 @@ function controls() {
     control(b, "Base · mm", p, "thickness", [1.6, 6, 0.2]);
     control(b, "Color", p, "color", "color");
     control(panel, "Raise light areas", p, "invert", "checkbox");
-  } else editor(p.items);
+  } else {
+    editor(p.items);
+    supportToggle("adaptiveSupports");
+  }
 }
 function editor(items) {
   const insert = (block) => {
@@ -576,6 +597,10 @@ function update(changed = true) {
   $("products").disabled = true;
   revision++;
   built = false;
+  $("supportPlan").hidden = true;
+  $("mono").disabled = false;
+  $("undersides").setAttribute("aria-pressed", "false");
+  $("mapKey").hidden = true;
   buttons();
   warn("");
   $("checks").textContent = "Updating geometry…";
@@ -607,7 +632,8 @@ async function render() {
   queued = false;
   const rev = revision;
   try {
-    const data = await (await request("/preview", project)).json();
+    const endpoint = supportsEnabled() ? "/support-preview" : "/preview";
+    const data = await (await request(endpoint, project)).json();
     if (rev !== revision) return;
     model = data;
     if (modified && !data.report.issue) autosave(project);
@@ -628,6 +654,11 @@ async function render() {
     $("status").hidden = viewer.load(model);
     if (!$("status").hidden)
       $("status").textContent = "WebGL unavailable. You can still export.";
+    if (model.supports) {
+      $("supportPlan").hidden = false;
+      $("supportDetail").textContent = model.supports.description;
+      $("undersides").hidden = !viewer.gl || !model.supports.faces;
+    }
     if (fit) {
       viewer.reset();
       fit = false;
@@ -673,6 +704,22 @@ $("export").onclick = () => {
     model.report.triangles.toLocaleString() +
     " triangles · #" +
     model.report.code;
+  const creature = project.kind === "creature";
+  const showPlan = creature || supportsEnabled();
+  $("creatureNote").hidden = !showPlan;
+  $("standardNote").hidden = showPlan;
+  if (showPlan) {
+    const p = settings();
+    $("creatureNote").textContent =
+      !supportsEnabled()
+        ? "Geometry only. Enable supports in your slicer before printing the creature."
+        : "The 3MF requests automatic tree supports in Bambu Studio. " +
+          model.supports.description + " " +
+          (p.accessory === "horn" || p.classicWalls
+            ? "Classic walls protect the horn tip. "
+            : "") +
+          "For STL or other slicers, enable supports manually.";
+  }
   $("download").showModal();
 };
 $("close").onclick = () => $("download").close();
@@ -702,6 +749,19 @@ function view(id) {
 $("above").onclick = () => view("above");
 $("front").onclick = () => view("front");
 $("perspective").onclick = $("reset").onclick = () => view("perspective");
+$("undersides").onclick = () => {
+  if (!built || !model.supports?.faces) return;
+  const show = $("mapKey").hidden;
+  $("mapKey").hidden = !show;
+  $("undersides").setAttribute("aria-pressed", show);
+  $("mono").disabled = show;
+  viewer.load(show ? { ...model, highlight: model.supports.mask } : model);
+  if (show) {
+    viewer.draw({ tilt: -0.42 });
+    for (const b of ["above", "front", "perspective"])
+      $(b).setAttribute("aria-pressed", "false");
+  } else view("perspective");
+};
 $("mono").onclick = () => {
   viewer.draw({ mono: !viewer.mono });
   $("mono").setAttribute("aria-pressed", !!viewer.mono);

@@ -157,6 +157,21 @@
 #batch {
   font-size: 12px;
 }
+#thinDetails {
+  padding: 9px 12px;
+  margin-bottom: 11px;
+  border-radius: 8px;
+  background: #fff3dc;
+}
+#thinNote {
+  margin: 0;
+  color: #81390f;
+}
+#reviewWalls {
+  margin-top: 4px;
+  padding-inline: 0;
+  text-decoration: underline;
+}
 #tuning {
   margin: 14px 0 12px;
   padding: 10px 0;

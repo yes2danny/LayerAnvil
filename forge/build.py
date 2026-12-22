@@ -5,9 +5,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-import trimesh
-
-from . import maze
+from . import maze, stl
 from .cad import Design, mesh
 from .card import card
 from .plate import plate
@@ -108,13 +106,14 @@ def build_project(folder, project):
             part = name + "-" + key
             file = folder / (part + ".stl")
             parts[part] = mesh(solid)
-            parts[part].export(file)
-            readback = trimesh.load_mesh(file)
-            if not readback.is_volume or abs(readback.volume - solid.volume()) > 0.05:
+            file.write_bytes(stl.dump(parts[part]))
+            readback = stl.load(file.read_bytes())
+            check = stl.check(readback)
+            if not check.is_volume or abs(check.volume - solid.volume()) > 0.05:
                 raise ValueError(f"STL validation failed on {part}")
             test[key] = {
                 "triangles": len(readback.faces),
-                "solid_cm3": round(readback.volume / 1000, 2),
+                "solid_cm3": round(check.volume / 1000, 2),
             }
         plate(parts, folder / (name + ".3mf"))
         report["plates"][name] = test

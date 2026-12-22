@@ -2,11 +2,33 @@
 
 import base64
 import json
+import os
 from functools import lru_cache
 
 import numpy as np
 
+from . import parallel
 from .shapes import C, assemble, number
+
+try:
+    from ._layeranvil_mesh import (
+        contour_runs,
+        front_view,
+        ink_mask,
+        segment_rgb,
+        smooth_ring,
+    )
+except ImportError:
+    contour_runs = front_view = ink_mask = segment_rgb = smooth_ring = None
+
+
+def native():
+    mode = os.getenv("LAYERANVIL_TRACE", "auto")
+    if mode == "rust" and ink_mask is None:
+        raise RuntimeError(
+            "Build the tracing extension with python -m tools.build_native"
+        )
+    return mode != "python" and ink_mask is not None
 
 
 def render(items, angle, side=240, tilt=0):
@@ -25,14 +47,24 @@ def render(items, angle, side=240, tilt=0):
     xy *= (side - 3) / width
     xy += 1
     w, h = np.ceil(xy.max(0)).astype(int) + 2
-    image = np.zeros((h, w, 4), dtype=np.uint8)
-    depth = np.full(w * h, np.inf)
     # Color and depth use the same triangles and run ordering as the studio.
     paint = np.zeros((len(raw.tri_verts), 3), dtype=np.uint8)
     for i, pid in enumerate(raw.run_original_id):
         a, b = raw.run_index[i : i + 2] // 3
         paint[a:b] = list(bytes.fromhex(assembly.paint.get(int(pid), "#467b9d")[1:]))
     tri = raw.tri_verts
+    if native():
+        points = np.column_stack((xy, vertices[:, 1])).astype("<f8", copy=False)
+        data = front_view(
+            points.tobytes(),
+            tri.astype("<u4", copy=False).tobytes(),
+            paint.tobytes(),
+            w,
+            h,
+        )
+        return np.frombuffer(data, np.uint8).reshape(h, w, 4)
+    image = np.zeros((h, w, 4), dtype=np.uint8)
+    depth = np.full(w * h, np.inf)
     pts = xy[tri]
     low = np.floor(pts.min(1)).astype(int)
     span = np.ceil(pts.max(1)).astype(int) - low + 1
@@ -90,6 +122,10 @@ def raster(source):
 
 def ink(image, removal, tolerance):
     """Remove only the background connected to the outer edges."""
+    if native():
+        h, w, _ = image.shape
+        mask = ink_mask(image.tobytes(), w, h, removal, tolerance)
+        return np.frombuffer(mask, np.bool_).reshape(h, w)
     visible = image[:, :, 3] > 100
     if removal == "alpha" or (removal == "auto" and not visible[[0, -1]].all()):
         return visible
@@ -117,8 +153,15 @@ def ink(image, removal, tolerance):
     return visible & ~flood
 
 
-def reduce_colors(samples, count):
+def reduce_colors(samples, count, flat=False):
     """Quantize with area-weighted farthest seeds and deterministic Lloyd steps."""
+    if native():
+        labels, colors = segment_rgb(samples.tobytes(), count, flat)
+        indices = np.frombuffer(labels, np.uint8)
+        # Keep NumPy's existing ordering for equally common filaments.
+        order = np.argsort(-np.bincount(indices, minlength=len(colors) // 3))
+        palette = [colors[i : i + 3].hex() for i in range(0, len(colors), 3)]
+        return np.argsort(order)[indices], ["#" + palette[j] for j in order]
     rgb = samples.astype(int)
     key = (rgb[:, 0] // 8) * 1024 + (rgb[:, 1] // 8) * 32 + rgb[:, 2] // 8
     _, rev, weights = np.unique(key, return_inverse=True, return_counts=True)
@@ -140,18 +183,33 @@ def reduce_colors(samples, count):
         centers = updated
     indices = nearest[rev]
     order = np.argsort(-np.bincount(indices, minlength=len(centers)))
-    return np.argsort(order)[indices], [
+    idx = np.argsort(order)[indices]
+    palette = [
         "#{:02x}{:02x}{:02x}".format(*tuple(map(round, c))) for c in centers[order]
     ]
+    if flat:
+        # Keep a representative source ink for each color cluster. Averaging
+        # a dark outline into its neighboring fills makes small spots muddy.
+        for j in range(len(palette)):
+            colors, freq = np.unique(samples[idx == j], axis=0, return_counts=True)
+            if len(freq) and freq.max() >= max(3, 0.04 * freq.sum()):
+                palette[j] = "#" + colors[freq.argmax()].tobytes().hex()
+    return idx, palette
 
 
-def outline(mask, scale, smoothing):
+def rectangles(mask, scale):
     # Collapse runs of pixels into rectangles before a positive-winding union.
+    if native():
+        h, w = mask.shape
+        data = contour_runs(mask.tobytes(), w, h, scale)
+        # Manifold accepts writable buffers directly. One contiguous copy
+        # avoids a separate conversion for every read-only run rectangle.
+        return list(np.frombuffer(data, "<f8").copy().reshape(-1, 4, 2))
     y, x = np.where(
         np.diff(np.pad(mask[::-1].astype(np.int8), ((0, 0), (1, 1))), axis=1)
     )
     if not len(x):
-        return C()
+        return []
     if len(x) > 19000:
         raise ValueError("Too many tiny islands. Reduce colors or use simpler art.")
     a = x[::2]
@@ -160,7 +218,14 @@ def outline(mask, scale, smoothing):
     rects = np.stack(
         [np.column_stack(v) for v in [(a, r), (b, r), (b, r + 1), (a, r + 1)]], axis=1
     )
-    cross = C(list(rects.astype(float) * scale))
+    return list(rects.astype(float) * scale)
+
+
+def _outline_paths(mask, scale, smoothing):
+    rects = rectangles(mask, scale)
+    if not rects:
+        return []
+    cross = C(rects)
     if smoothing:
         cross = (
             cross.offset(smoothing, quality=12)
@@ -168,12 +233,17 @@ def outline(mask, scale, smoothing):
             .offset(smoothing, quality=12)
         )
     cross = cross.simplify(max(0.055, scale * 0.46))
-    return C([p for c in cross.decompose() if c.area() > 0.22 for p in c.to_polygons()])
+    return [p for c in cross.decompose() if c.area() > 0.22 for p in c.to_polygons()]
 
 
-def soften(section, pitch):
+def outline(mask, scale, smoothing):
+    return C(_outline_paths(mask, scale, smoothing))
+
+
+def _soft_paths(section, pitch):
     """Resample a closed outline and round the stair steps from raster boundaries."""
     paths = []
+    use_native = native()
     for path in section.to_polygons():
         z = path[:, 0] + 1j * path[:, 1]
         length = np.abs(np.diff(z, append=z[0]))
@@ -182,10 +252,39 @@ def soften(section, pitch):
             continue
         sample = np.arange(0, perimeter, min(0.15, pitch * 0.65))
         curve = np.interp(sample, np.r_[0, length.cumsum()], np.r_[z, z[0]])
+        if use_native:
+            points = smooth_ring(curve.astype("<c16", copy=False).tobytes())
+            paths.append(np.frombuffer(points, "<f8").copy().reshape(-1, 2))
+            continue
         for _ in range(8):
             curve = (np.roll(curve, 1) + 2 * curve + np.roll(curve, -1)) * 0.25
         paths.append(np.column_stack([curve.real, curve.imag]))
-    return C(paths).simplify(0.035)
+    return paths
+
+
+def soften(section, pitch):
+    return C(_soft_paths(section, pitch)).simplify(0.035)
+
+
+def _color_paths(mask, scale, smooth, flat):
+    # Transfer only arrays. The parent constructs the final CrossSection
+    # exactly once, avoiding a second union that could change saved IDs.
+    paths = _outline_paths(mask, scale, smooth * 0.56 if flat else smooth)
+    if flat:
+        return _soft_paths(C(paths), scale)
+    return paths
+
+
+def _regions(field, count, scale, smooth, flat):
+    if count > 1 and field.size >= 10000 and native() and parallel.ready():
+        jobs = [(field >= i, scale, smooth, flat) for i in range(count)]
+        for paths in parallel.ordered(_color_paths, jobs):
+            section = C(paths)
+            yield section.simplify(0.035) if flat else section
+    else:
+        for i in range(count):
+            section = outline(field >= i, scale, smooth * 0.56 if flat else smooth)
+            yield soften(section, scale) if flat else section
 
 
 @lru_cache(maxsize=8)
@@ -205,15 +304,8 @@ def trace(key, angle, removal, tolerance, count, size, smooth, tilt=0, flat=Fals
     sl = np.s_[y.min() : y.max() + 1, x.min() : x.max() + 1]
     image = image[sl]
     mask = mask[sl]
-    idx, palette = reduce_colors(image[:, :, :3][mask], count)
+    idx, palette = reduce_colors(image[:, :, :3][mask], count, flat)
     if flat:
-        # Keep a representative source ink for each color cluster. Averaging
-        # a dark outline into its neighboring fills makes small spots muddy.
-        samples = image[:, :, :3][mask]
-        for j in range(len(palette)):
-            colors, freq = np.unique(samples[idx == j], axis=0, return_counts=True)
-            if len(freq) and freq.max() >= max(3, 0.04 * freq.sum()):
-                palette[j] = "#" + colors[freq.argmax()].tobytes().hex()
         # Trace the dark linework last to retain thin strokes.
         dark = min(
             range(len(palette)), key=lambda j: sum(bytes.fromhex(palette[j][1:]))
@@ -225,10 +317,8 @@ def trace(key, angle, removal, tolerance, count, size, smooth, tilt=0, flat=Fals
     field[mask] = idx
     scale = size / max(mask.shape)
     slices = []
-    for i, paint in enumerate(palette):
-        region = outline(field >= i, scale, smooth * 0.56 if flat else smooth)
-        if flat:
-            region = soften(region, scale)
+    regions = _regions(field, len(palette), scale, smooth, flat)
+    for paint, region in zip(palette, regions, strict=True):
         if slices:
             region = region ^ slices[-1][0]
         if region.is_empty() or region.area() < 0.5:

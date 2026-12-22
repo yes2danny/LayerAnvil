@@ -6,6 +6,7 @@ import manifold3d as m
 import numpy as np
 import trimesh
 
+from . import stl
 from .lettering import GLYPHS, engrave
 from .maze import ANGLE, COLS, PITCH, Maze
 from .project import FINISHES, SIZES
@@ -239,6 +240,6 @@ def mesh(solid):
         raise ValueError("Expected one valid solid per part")
     raw = solid.to_mesh()
     result = trimesh.Trimesh(raw.vert_properties[:, :3], raw.tri_verts, process=False)
-    if not result.is_volume or not np.isclose(result.bounds[0, 2], 0):
+    if not stl.check(result).is_volume or not np.isclose(result.bounds[0, 2], 0):
         raise ValueError("Invalid solid or build orientation")
     return result

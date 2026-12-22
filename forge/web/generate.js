@@ -167,6 +167,21 @@ function bands(steps, inlay) {
     $("bandNote").textContent = hasProfile
       ? "X2D · Match #1–4 to the main AMS and #5 to the auxiliary external spool. Check both nozzles in Studio."
       : "Five colors need an X2D ams-profile-5.json. To use one AMS alone, merge a color.";
+  const narrow = inlay && faceMap?.regions.filter((r) => r.narrow).length;
+  $("thinDetails").hidden = !narrow;
+  if (narrow) {
+    const ams = hasProfile && slots <= 5;
+    const detail = narrow === 1 ? "1 thin detail" : narrow + " thin details";
+    $("thinNote").textContent =
+      detail +
+      " may disappear with a 0.4 mm nozzle. " +
+      (ams && p.fineWalls
+        ? "Fine walls enabled for AMS. Check the slice."
+        : ams
+          ? "Check the slice before printing."
+          : "Try variable-width walls and check the slice.");
+    $("reviewWalls").hidden = !ams || p.fineWalls;
+  }
   $("ams").hidden = !hasProfile || !steps.length;
   $("paintSection").hidden = !steps.length;
   $("bands").replaceChildren();
@@ -215,6 +230,7 @@ function bands(steps, inlay) {
 function invalidate() {
   clearTimeout(timer);
   ready = false;
+  $("thinDetails").hidden = true;
   buttons();
   error();
   status("Generating…");
@@ -260,6 +276,10 @@ function showModel(data) {
   ready = !r.issue;
   buttons();
 }
+$("reviewWalls").onclick = () => {
+  $("tuning").open = true;
+  $("fineWalls").focus();
+};
 $("openCuts").onclick = async () => {
   const { openCuts } = await import("./cuts.js");
   openCuts(project(), $("title").textContent);

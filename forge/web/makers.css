@@ -159,6 +159,22 @@
   padding: 6px;
   min-height: 32px;
 }
+.maker #supportPlan {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #e2efec;
+}
+.maker #supportPlan .note {
+  margin-top: 5px;
+}
+.maker #undersides {
+  margin-top: 9px;
+}
+.maker #undersides[aria-pressed="true"] {
+  background: #174445;
+  color: white;
+}
 .maker #hint {
   margin: 14px 0 0;
 }

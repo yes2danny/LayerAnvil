@@ -67,6 +67,79 @@ class WorkshopTests(unittest.TestCase):
                 self.solid(p).volume, self.solid(converted).volume, places=2
             )
 
+    def test_creature_supports_preserve_geometry_and_kit(self):
+        project = make(
+            "creature",
+            height=72,
+            color="#906733",
+            face="bright",
+            accessory="horn",
+            ears="round",
+        )
+        config = "Metadata/model_settings.config"
+
+        def members(blob):
+            with ZipFile(io.BytesIO(blob)) as archive:
+                self.assertIsNone(archive.testzip())
+                return {name: archive.read(name) for name in archive.namelist()}
+
+        plain = make("creature", **project["settings"], treeSupports=False)
+        original = members(produce(plain, "/plate"))
+        self.assertEqual(
+            set(original), {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+        )
+        for job in [
+            project,
+            make("creature", **project["settings"], treeSupports=True),
+            plain,
+        ]:
+            enabled = job["settings"].get("treeSupports", True)
+            with self.subTest(enabled=enabled):
+                plate = members(produce(job, "/plate"))
+                kit = members(produce(job, "/bundle"))
+                self.assertEqual(plate, members(kit["creature.3mf"]))
+                self.assertEqual(kit["creature.stl"], produce(plain, "/stl"))
+                self.assertEqual(json.loads(kit["design.forge.json"]), job)
+                self.assertEqual(
+                    plate["3D/3dmodel.model"], original["3D/3dmodel.model"]
+                )
+                self.assertEqual(plate["_rels/.rels"], original["_rels/.rels"])
+                self.assertEqual(
+                    b"automatic tree supports" in kit["PRINT.txt"], enabled
+                )
+                self.assertEqual(
+                    set(plate), set(original) | ({config} if enabled else set())
+                )
+                types = ET.fromstring(plate["[Content_Types].xml"])
+                self.assertEqual(
+                    any(t.get("Extension") == "config" for t in types), enabled
+                )
+                if enabled:
+                    obj = ET.fromstring(plate[config]).find("object")
+                    model = ET.fromstring(plate["3D/3dmodel.model"])
+                    self.assertEqual(
+                        obj.get("id"), model.find(".//{*}item").get("objectid")
+                    )
+                    self.assertEqual(
+                        {m.get("key"): m.get("value") for m in obj},
+                        {
+                            "name": "creature",
+                            "enable_support": "1",
+                            "support_type": "tree(auto)",
+                            "support_remove_small_overhang": "0",
+                            "support_on_build_plate_only": "0",
+                            "support_critical_regions_only": "0",
+                            "bridge_no_support": "0",
+                            "wall_generator": "classic",
+                        },
+                    )
+        sprout = make("creature", **{**project["settings"], "accessory": "sprout"})
+        self.assertNotIn(b"wall_generator", members(produce(sprout, "/plate"))[config])
+        other = make(
+            "builder", items=json.loads(produce(project))["shapes"], treeSupports=True
+        )
+        self.assertNotIn(config, members(produce(other, "/plate")))
+
     def test_primitive_dimensions(self):
         for kind in set(SHAPES) - {"stl"}:
             with self.subTest(kind=kind):

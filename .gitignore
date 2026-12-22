@@ -9,3 +9,5 @@ output/
 node_modules/
 
 library/
+native/target/
+forge/_layeranvil_mesh*.so

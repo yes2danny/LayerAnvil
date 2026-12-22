@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .catalog import LIBRARY
+from .compression import write_member
 from .plate import CORE, IDENTITY, REL, TYPE, add, xml
 
 PROFILE = LIBRARY / "ams-profile.json"
@@ -163,6 +164,6 @@ def bambu(p, report, files):
             ("3D/_rels/3dmodel.model.rels", rel),
             ("Metadata/model_settings.config", opts),
         ]:
-            z.writestr(path, xml(node))
+            write_member(z, path, xml(node))
         z.writestr("Metadata/project_settings.config", json.dumps(config, indent=2))
     return out.getvalue()

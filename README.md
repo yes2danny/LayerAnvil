@@ -36,6 +36,7 @@ Under **Source & detail**, flat inlays support these optional controls.
 
 - **Use vector outlines** appears for artwork with pre-separated contours. This keeps clean curves and a fixed palette. Turn it off to resample the image and change the number of colors. For source authors, the optional `contours` field on an artwork source contains `extent` (longest side), `outline` (closed polygon rings), `edge` (hex color) and `fills` (one to five disjoint regions, each with `color` and `rings`). Use Y-up XY points, counterclockwise outlines and clockwise holes. See [the example and checks](tests/test_contours.py). Normal image imports still use pixels.
 - **Light undercoat** adds a hidden 0.4 mm layer of the lightest available color inside the backing of a keychain, badge or necklace. Each patch sits inside a single color region, away from outlines and seams. Narrow details keep the backing color underneath. Check the material boundaries and added filament changes in the slicer. Physical opacity depends on filament and settings.
+- **Thin detail check (0.8.7, build 08H)** warns beside the color controls if a region cannot fit a 0.4 mm circle. Check those details in your slicer. With a compatible profile, **Review Fine walls for AMS** takes you to the optional setting without changing it. [See the quality checks](docs/build_08h.md).
 - **Fine walls for AMS export** selects Arachne walls and caps top, outer wall and gap fill speeds at 40, 45 and 50 mm/s respectively in compatible profiles. Slower existing values are preserved. Inspect the sliced toolpaths and check purge volumes for your specific materials.
 
 **Raised color bands.** Turn off **Flat color inlay** for a backing plus nested layers of colored detail. Open `layered.3mf` as an assembly or import the files under `colors/` together as parts of one object, keeping the original coordinates. Assign the filaments in your slicer. For manual changes, use the regular one-piece model and follow the height table in `PRINT.txt`. Its layer numbers assume 0.20 mm including the first layer. Other products show preview colors only.
@@ -96,7 +97,13 @@ Recovery files contain project data, including imported artwork and meshes. Wind
 
 **Save project** preserves an editable .forge.json file (.orbit.json for puzzles). Use **Open project** on the gallery to resume. Save before leaving the editor. Art projects include sampled artwork, and imported shapes include their STL. Check the contents before sharing.
 
-**Export model** saves STL, geometry-only 3MF or a ZIP with both meshes, project, checks and print notes. The non-puzzle tools target one closed solid, up to 64 shape operations, 250,000 output triangles, 220 mm per axis and a 12 MB project. Each model is centered and placed on the bed. Preview colors distinguish faces. Choose materials in your slicer. Check overhangs and supports, especially under chins, arms and ears. Mesh checks cannot establish durability, bed adhesion or physical fit.
+**Adaptive tree supports (0.8.9, build 08J)** are on by default in Creature studio. **Edit individual shapes** carries the choice and the Classic wall setting for horn tips into the Shape editor. Other Shape editor projects can opt in. Clear **Adaptive tree supports · 3MF** for plain geometry.
+
+**Highlight overhangs** colors every downward face above the bed orange, including small details. The 3MF asks Bambu Studio to include small overhangs and allow support from the model. Tall or far-reaching features request thicker branches and closer interface lines. Long projections also request a 40° support threshold. These are object settings tuned against the X2D 0.4 mm Standard PLA profile. Review overrides if your own profile already uses stronger settings. Both the standalone 3MF and print kit use the same plan.
+
+Keep the exported orientation and slice before printing. Inspect the actual trees under the nose, cheeks, ears and paws. Your slicer chooses the final contacts. Set supports manually for STL, cut parts and slicers that ignore object settings. [Settings and checks](docs/build_08j.md).
+
+**Export model** saves STL, 3MF or a ZIP with both meshes, project, checks and print notes. The non-puzzle tools target one closed solid, up to 64 shape operations, 250,000 output triangles, 220 mm per axis and a 12 MB project. Each model is centered and placed on the bed. Preview colors distinguish faces. Choose materials in your slicer. Check overhangs and supports, especially under chins, arms and ears. Mesh checks cannot establish durability, bed adhesion or physical fit.
 
 To rebuild a saved project from source run `python -m forge --project my-design.forge.json`. Use `--out` for a dedicated output folder.
 
@@ -167,6 +174,38 @@ A hand-drawn path overrides the move target for its level count. The generator c
 ## Development
 
 The core tests need only requirements.txt. To exercise a complete browser session, install Playwright in a separate test environment with the project dependencies and Chrome available. Run `python -m tools.browser_smoke`. To build the portable package, run `python tools/windows.py` in a clean Windows x64 Python 3.12 environment with requirements.txt and PyInstaller 6.22.3. Test the extracted build with `python -m tools.browser_smoke output/LayerAnvil-Windows-x64.zip` from the test environment.
+
+### Faster 3MF compression (0.8.6, build 08G)
+
+The native build uses standard ZIP DEFLATE for large model XML and print-kit STL files. Members of at least 256 KiB can share the existing CPU pool. Inside print kits, large 3MF files are stored directly because they are already compressed. Geometry, colors, settings and project files remain unchanged. Compressed file sizes can vary slightly. See [compression timings and sizes](docs/build_08g.md).
+
+The default `LAYERANVIL_COMPRESSION=auto` uses the original Python compressor if the extension is missing or encoding fails. Set it to `python` before launch to force the previous behavior, or `rust` to require acceleration when testing eligible members. `LAYERANVIL_THREADS=1` retains native compression with one worker.
+
+### Adaptive geometry processing (0.8.5, build 08F)
+
+The native build picks a worker limit at startup using CPU availability and process affinity. It uses both CPUs on a two-thread machine and otherwise rounds half the available logical CPU count up, capped at 16. Small operations stay on the calling thread. Set `LAYERANVIL_THREADS=1` before launching to disable LayerAnvil parallel work, or use a positive integer to request a different limit within the CPU and 16-worker caps. This setting does not change other libraries' internal threading.
+
+The Rust pool processes large batches of STL faces, mesh edges and 3MF rows. The generator can also start up to three local helper processes for independent color contours, subject to CPU and memory limits. They load in the background. The app stays serial for these contours until they are ready and reverts to local execution if the pool fails. Starting the studio alone does not create helpers. See [worker timings and thresholds](docs/build_08f.md).
+
+### Optional Rust artwork and mesh processing
+
+The native extension accelerates image masking, color segmentation, contour runs, ring smoothing and front-view rasterization. Manifold still performs polygon unions, offsets and simplification. Rust also handles binary STL geometry, mesh validation and 3MF mesh XML. ASCII STL input keeps the Trimesh parser. The published 0.8.1 download above predates these changes.
+
+From the repository root, use the studio's Python environment with the regular requirements installed. Building the extension needs Rust 1.87+ with Cargo and a system linker (MSVC build tools on Windows). Close the local studio before replacing a loaded extension on Windows.
+
+```sh
+python -m tools.build_native
+python -m unittest discover -s tests
+python -m tools.benchmark_compression --rounds 10
+python -m tools.benchmark_parallel --rounds 10
+python -m tools.benchmark_trace --rounds 10
+python -m tools.benchmark_stl --rounds 10
+python -m tools.benchmark_3mf --rounds 10
+```
+
+Restart the studio after building. Without the extension the original Python paths remain available. Set `LAYERANVIL_TRACE=python` to disable native artwork processing, `LAYERANVIL_STL=python` before startup to disable native STL and validation, or `LAYERANVIL_3MF=python` for the original 3MF writer. Use `rust` instead of `python` to require that extension during tests. All benchmarks accept `--json results.json`. The parallel benchmark compares separate one-worker, two-worker and automatic processes, with output parity checks and warm pools. The artwork benchmark clears the trace and preview caches, fixes the mesh backends and compares masks, palette order, polygons and preview bytes after each trial.
+
+For a portable native build use `python tools/windows.py --native` with the Rust documentation component installed for third-party notices. This writes `output/LayerAnvil-Windows-x64-Rust-0.8.9.zip`. Earlier ZIPs stay intact. Users of this package need neither Python nor Rust installed. See [artwork timings](docs/build_08e.md), [STL results](docs/build_08d.md) and [earlier 3MF results](docs/build_08c.md).
 
 ## Orbit mechanism and validation
 

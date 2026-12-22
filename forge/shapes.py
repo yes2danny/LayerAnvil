@@ -5,12 +5,11 @@ import binascii
 import itertools
 import math
 import re
-from io import BytesIO
 
 import manifold3d as m
 import numpy as np
-import trimesh
 
+from . import stl
 from .lettering import GLYPHS
 
 M = m.Manifold
@@ -49,8 +48,12 @@ def decode_stl(data, inspect=False):
         # The count at byte 80 is little endian for binary STL. ASCII is also accepted.
         if not 84 <= len(blob) <= 8388608:
             raise ValueError("Invalid size")
-        obj = trimesh.load_mesh(BytesIO(blob), file_type="stl")
-        if not obj.is_volume or len(obj.faces) > 160000 or not np.all(obj.extents > 0):
+        obj = stl.load(blob)
+        if (
+            len(obj.faces) > 160000
+            or not stl.check(obj).is_volume
+            or not np.all(obj.extents > 0)
+        ):
             raise ValueError("Not a solid")
         if inspect:
             return obj.extents.tolist()

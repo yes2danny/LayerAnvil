@@ -78,7 +78,7 @@ function program(gl) {
   return result;
 }
 
-function upload(gl, data, surface) {
+function upload(gl, data, surface, highlight) {
   const src = new DataView(
     Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer,
   );
@@ -86,10 +86,12 @@ function upload(gl, data, surface) {
   const attrs = surface
     ? Uint8Array.from(atob(surface), (c) => c.charCodeAt(0))
     : null;
-  const stride = attrs ? 9 : 6;
+  const mask = highlight ? atob(highlight) : null;
+  const stride = attrs || mask ? 9 : 6;
   const values = new Float32Array(count * stride);
   for (let j = 0; j < count; j++) {
-    const start = 84 + Math.floor(j / 3) * 50;
+    const face = Math.floor(j / 3);
+    const start = 84 + face * 50;
     for (let k = 0; k < 3; k++) {
       values[j * stride + k] = src.getFloat32(
         start + 12 + (j % 3) * 12 + k * 4,
@@ -99,6 +101,10 @@ function upload(gl, data, surface) {
         ? (attrs[j * 6 + k] - 128) / 127
         : src.getFloat32(start + k * 4, true);
       if (attrs) values[j * stride + k + 6] = attrs[j * 6 + k + 3] / 255;
+    }
+    if (mask) {
+      const marked = mask.charCodeAt(face >> 3) & (1 << (face & 7));
+      values.set(marked ? [1, 0.44, 0.08] : [0.65, 0.79, 0.83], j * stride + 6);
     }
   }
   const buffer = gl.createBuffer();
@@ -230,7 +236,7 @@ export class Viewer {
     }
     this.parts?.forEach((p) => gl.deleteBuffer(p.buffer));
     this.parts = data.model
-      ? [upload(gl, data.model, data.surface)]
+      ? [upload(gl, data.model, data.surface, data.highlight)]
       : [upload(gl, data.core), upload(gl, data.lid)];
     this.model = data;
     this.draw();
@@ -324,7 +330,7 @@ export class Viewer {
       u.style,
       this.picking
         ? 3
-        : model.surface && !this.mono
+        : model.highlight || (model.surface && !this.mono)
           ? 4
           : model.report.kind === "relief" && !this.mono
             ? 2
@@ -338,7 +344,7 @@ export class Viewer {
     gl.uniform3f(u.view, az, tilt, 0);
     gl.uniform3f(u.shift, 0, 0, -z / 2);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.parts[0].buffer);
-    if (model.surface) {
+    if (model.surface || model.highlight) {
       gl.enableVertexAttribArray(this.pigment);
       gl.vertexAttribPointer(this.pigment, 3, gl.FLOAT, false, 36, 24);
     } else gl.disableVertexAttribArray(this.pigment);
@@ -349,7 +355,7 @@ export class Viewer {
         3,
         gl.FLOAT,
         false,
-        model.surface ? 36 : 24,
+        model.surface || model.highlight ? 36 : 24,
         k * 12,
       );
     });
