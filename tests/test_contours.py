@@ -78,6 +78,27 @@ class ContourTests(unittest.TestCase):
             )
         )
 
+    def test_undercoat_stays_clear_of_edges_and_color_seams(self):
+        job = design(undercoat=True)
+        model = product(job["settings"])
+        lining = model.layers[-1].slice(3.8)
+        self.assertEqual(len(lining.decompose()), 2)
+        for component in lining.decompose():
+            # An expanded patch must still fit in a single non-backing fill.
+            expanded = component.offset(0.8, quality=24)
+            self.assertTrue(
+                any(
+                    (expanded - face.slice(4.3)).area() < 1e-5
+                    for face in model.layers[1:-2]
+                )
+            )
+        fine = design(undercoat=True)
+        fine["settings"]["source"]["contours"]["fills"] = [
+            {"color": "#ffffff", "rings": [[[1, 1], [1.2, 1], [1.2, 5], [1, 5]]]}
+        ]
+        with self.assertRaisesRegex(ValueError, "wider filled regions"):
+            product(fine["settings"])
+
     def test_scale_paint_and_invalid_geometry(self):
         for span in (28, 65, 105):
             params = design(product="badge", size=span, paints=["#ff0011"])["settings"]

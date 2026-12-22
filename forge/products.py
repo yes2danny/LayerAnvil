@@ -343,7 +343,13 @@ def product(p):
             # Keep the light material completely internal, including at the bore.
             # One buried part adds opacity without another full multicolor band.
             tint = max(inks, key=lambda value: sum(bytes.fromhex(value[1:])))
-            core = base.offset(-1.45, quality=32).simplify(0.04)
+            # Do not put a light sheet beneath the outline or a color seam.
+            # Inset each fill separately and leave the carrier below narrow tips.
+            patches = C()
+            for shade, region in inks.items():
+                if shade != paint.lower():
+                    patches += region.offset(-1.15, quality=24).offset(0.30, quality=24)
+            core = (patches ^ base.offset(-1.45, quality=32)).simplify(0.025)
             core = C(
                 [
                     ring
@@ -354,7 +360,7 @@ def product(p):
             )
             if tint == paint.lower() or core.is_empty():
                 raise ValueError(
-                    "The undercoat needs a light face color and a wider backing."
+                    "The undercoat needs a light face color and wider filled regions."
                 )
             insert = M.extrude(core, 0.4).translate((0, 0, thickness - 0.4))
             result.layers[0] -= insert
