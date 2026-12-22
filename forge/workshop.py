@@ -124,6 +124,7 @@ def generate(key):
     }
     if getattr(assembly, "inlay", False):
         report["inlay"] = True
+        report["contours"] = assembly.contours
         # Render the actual material parts. The separate STL export is the
         # fused envelope and contains no internal material boundaries.
         parts = []
@@ -240,6 +241,8 @@ def product_guide(report):
     }[report["product"]]
     if report.get("inlay"):
         note += "\n\nFor the flat multicolor face, open layered.3mf as one assembly or load colors/*.stl as parts of one object. Keep their coordinates. The main STL is the outline only.\n"
+        if any(step.get("internal") for step in report["steps"]):
+            note += "The backing includes a hidden 0.4 mm undercoat using the lightest face color. Keep this part in place.\n"
         slots = list(dict.fromkeys(s["color"].upper() for s in report["steps"]))
         return note + "\n".join(f"Filament {i + 1}  {c}" for i, c in enumerate(slots))
     if report["steps"]:

@@ -104,9 +104,18 @@ function refresh() {
       (el.hasAttribute("data-flat") && figure) ||
       !!(el.dataset.for && !el.dataset.for.split(" ").includes(p.product));
   }
-  $("softEdges").closest("label").hidden =
-    !p.inlay ||
-    !["badge", "keychain", "necklace", "magnet"].includes(p.product);
+  const face =
+    p.inlay && ["badge", "keychain", "necklace", "magnet"].includes(p.product);
+  const vector = face && p.source.contours && p.useContours;
+  $("useContours").closest("label").hidden = !face || !p.source.contours;
+  $("softEdges").closest("label").hidden = !face || !!vector;
+  $("undercoat").closest("label").hidden = !face || p.product === "magnet";
+  $("coatNote").hidden = $("undercoat").closest("label").hidden || !p.undercoat;
+  $("fineWalls").closest("label").hidden = !face || !libraryData.ams;
+  $("wallNote").hidden = !face || !libraryData.ams || !p.fineWalls;
+  if (vector)
+    for (const id of ["background", "tolerance", "colors", "smooth"])
+      $(id).closest("label").hidden = true;
   $("surfaceChoice").hidden = !figure || !p.source.surface;
   const paired = figure && p.source.surface && p.useSurface;
   if (paired)
@@ -145,7 +154,14 @@ function bands(steps, inlay) {
   $("ams").hidden = !libraryData.ams || !steps.length;
   $("paintSection").hidden = !steps.length;
   $("bands").replaceChildren();
-  steps.forEach(({ color, from_mm, inks, backing }, i) => {
+  const lining = steps.find((s) => s.internal);
+  if (lining)
+    $("bandNote").textContent +=
+      " Undercoat uses #" +
+      (1 + palette.indexOf(lining.color.toLowerCase())) +
+      ".";
+  steps.forEach(({ color, from_mm, inks, backing, internal }, i) => {
+    if (internal) return;
     if (
       inlay &&
       i === 0 &&
@@ -204,7 +220,11 @@ function preview(delay = 0) {
       lastType = p.product;
       bands(r.steps, r.inlay);
       $("dims").textContent = r.dimensions.join(" × ") + " mm";
-      $("health").textContent = r.issue ? "Check model" : "✓ Closed solid";
+      $("health").textContent = r.issue
+        ? "Check model"
+        : r.contours
+          ? "✓ Closed solid · vector"
+          : "✓ Closed solid";
       if (r.issue) error(r.issue);
       status(
         r.issue || (shown ? "" : "WebGL unavailable. Downloads still work."),
@@ -240,6 +260,10 @@ async function use(name, source, patch = {}) {
       ...p,
       source: model,
       useSurface: true,
+      useContours: true,
+      balance: !!model.balance,
+      undercoat: !!model.undercoat,
+      fineWalls: !!model.fineWalls,
       inlay: !!model.inlay,
       softEdges: false,
       border: defaults.border,
@@ -278,6 +302,15 @@ async function request(text) {
     line = line.replace(/\b(flat|ams|inlay)\b/g, " ");
   }
   if (label) patch.label = label[1];
+  if (/\bbalanced\b/.test(line)) {
+    patch.balance = true;
+    line = line.replace(/\bbalanced\b/g, " ");
+  }
+  if (/\bundercoat\b/.test(line)) {
+    patch.undercoat = true;
+    patch.inlay = true;
+    line = line.replace(/\bundercoat\b/g, " ");
+  }
   const pocket = line.match(
     /(\d+(?:\.\d+)?)\s*(?:mm)?\s*x\s*(\d+(?:\.\d+)?)\s*mm\s*magnet\b/,
   );
@@ -310,6 +343,7 @@ async function request(text) {
       line = line.replace(kind, " ");
       break;
     }
+  if (patch.colors !== undefined) patch.useContours = false;
   const unknown = line
     .replace(
       /\b(please|make|me|a|an|with|and|of|i|want|the|generate|create|print|my|as|wide|tall|high|named|label|name|saying|says|on|it|for|pokemon|3d)\b/g,
@@ -326,6 +360,10 @@ async function request(text) {
   if (!name && !p && patch.product && !label) return use(names[0], null, patch);
   if (p && (!name || name === subject)) {
     $("prompt").value = "";
+    if ("colors" in patch || "inlay" in patch) {
+      p.paints = [];
+      p.border = defaults.border;
+    }
     Object.assign(p, patch);
     refresh();
     preview();
@@ -352,11 +390,12 @@ for (const input of inputs)
         : input.type === "number"
           ? input.valueAsNumber
           : input.value;
-    if (["colors", "inlay", "softEdges"].includes(input.id)) {
+    if (["colors", "inlay", "softEdges", "useContours"].includes(input.id)) {
       p.paints = [];
       p.border = defaults.border;
       refresh();
     }
+    if (["fineWalls", "undercoat"].includes(input.id)) refresh();
     preview(270);
   };
 $("restore").onclick = () => {

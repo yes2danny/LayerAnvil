@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+from .contours import outlines
 from .flat import rounded
 from .paired import paired_figure
 from .sculpt import sculpt
@@ -62,6 +63,43 @@ def add_loop(base, hole, angle):
     tab = disk(*q, r + 2.4)
     root = disk(*(p - vec * 1.3), r + 1.8)
     return (base + (root + tab).hull()) - disk(*q, r)
+
+
+def center_loop(base, hole, angle=0):
+    """Put a ring along the requested axis through the backing's area centroid."""
+    theta = math.radians(angle)
+    up = np.array([math.sin(theta), math.cos(theta)])
+    side = np.array([up[1], -up[0]])
+    loops = base.to_polygons()
+    a = np.vstack(loops)
+    b = np.vstack([np.roll(loop, -1, axis=0) for loop in loops])
+    wedge = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    center = ((a + b) * wedge[:, None]).sum(0) / (3 * wedge.sum())
+    r = hole / 2
+    # Find the first position where a 1.3 mm buffer around the hole
+    # contacts the silhouette while approaching from outside.
+    expanded = base.offset(r + 1.3, quality=64)
+    ceiling = -math.inf
+    for loop in expanded.to_polygons():
+        x, y = (loop - center) @ side, (loop - center) @ up
+        X, Y = np.roll(x, 1), np.roll(y, 1)
+        hit = (x > 0) != (X > 0)
+        if hit.any():
+            cuts = y[hit] + (Y - y)[hit] * x[hit] / (x - X)[hit]
+            ceiling = max(ceiling, cuts.max())
+    if not math.isfinite(ceiling):
+        raise ValueError("Move the loop to a wider area.")
+    q = center + up * ceiling
+    # Attach to the actual nearest segment. This can be off-axis for a slope.
+    d = b - a
+    t = np.sum((q - a) * d, axis=1) / np.maximum(np.sum(d * d, axis=1), 1e-12)
+    near = a + d * np.clip(t[:, None], 0, 1)
+    p = near[np.argmin(np.linalg.norm(near - q, axis=1))]
+    vec = (q - p) / np.linalg.norm(q - p)
+    root = disk(*(p - vec * 1.3), r + 1.8)
+    tab = disk(*q, r + 2.4)
+    outline = positive(base + (root + tab).hull())
+    return outline - disk(*q, r)
 
 
 def inset_pocket(base, diameter):
@@ -142,18 +180,25 @@ def product(p):
         "magnet",
         "necklace",
     )
-    profiles = trace(
-        json.dumps({k: v for k, v in source.items() if k != "surface"}, sort_keys=True),
-        p["angle"],
-        p["background"],
-        tolerance,
-        count,
-        size,
-        smooth,
-        number(p.get("tilt", 0), -90, 90, "Tilt"),
-        inlay and p.get("softEdges", False),
-    )
-    art = profiles[0][0]
+    vector = bool(inlay and source.get("contours") and p.get("useContours", True))
+    if vector:
+        art, profiles = outlines(source["contours"], size)
+    else:
+        profiles = trace(
+            json.dumps(
+                {k: v for k, v in source.items() if k not in ("surface", "contours")},
+                sort_keys=True,
+            ),
+            p["angle"],
+            p["background"],
+            tolerance,
+            count,
+            size,
+            smooth,
+            number(p.get("tilt", 0), -90, 90, "Tilt"),
+            inlay and p.get("softEdges", False),
+        )
+        art = profiles[0][0]
     base = backer(art, rim)
     if p["border"] == "auto":
         # Reuse an existing dark filament where possible.
@@ -161,7 +206,11 @@ def product(p):
             color(overrides[i]) if i < len(overrides) and overrides[i] else tint
             for i, (_, tint) in enumerate(profiles)
         ]
-        darkest = min(colors, key=lambda c: sum(bytes.fromhex(c[1:])))
+        darkest = (
+            colors[-1]
+            if vector
+            else min(colors, key=lambda c: sum(bytes.fromhex(c[1:])))
+        )
         paint = (
             darkest
             if (inlay or sum(bytes.fromhex(darkest[1:])) < 245) and len(colors) > 1
@@ -181,7 +230,8 @@ def product(p):
             result.add(M.extrude(wall, h), paint)
         return result
     if kind == "keychain":
-        base = add_loop(
+        loop = center_loop if p.get("balance") else add_loop
+        base = loop(
             base,
             number(p["hole"], 3, 8, "Hole"),
             number(p["mount"], -180, 180, "Loop angle"),
@@ -254,24 +304,25 @@ def product(p):
                 tint = color(overrides[i])
             if i == 0 and engraving is not None:
                 region += engraving
-            if i + 1 < len(profiles):
+            if not vector and i + 1 < len(profiles):
                 region -= profiles[i + 1][0]
             indices.setdefault(tint.lower(), []).append(i)
             if tint.lower() == paint.lower():
                 continue
-            region = (
-                region.offset(-0.10, quality=12)
-                .offset(0.08, quality=12)
-                .simplify(0.027)
-            )
-            region = C(
-                [
-                    loop
-                    for part in region.decompose()
-                    if part.area() > 0.085
-                    for loop in part.to_polygons()
-                ]
-            )
+            if not vector:
+                region = (
+                    region.offset(-0.10, quality=12)
+                    .offset(0.08, quality=12)
+                    .simplify(0.027)
+                )
+                region = C(
+                    [
+                        loop
+                        for part in region.decompose()
+                        if part.area() > 0.085
+                        for loop in part.to_polygons()
+                    ]
+                )
             inks[tint.lower()] = inks.get(tint.lower(), C()) + region
             remaining -= region
         inks[paint.lower()] = remaining
@@ -288,6 +339,35 @@ def product(p):
                     "backing": tint == paint.lower(),
                 }
             )
+        if p.get("undercoat") and kind != "magnet":
+            # Keep the light material completely internal, including at the bore.
+            # One buried part adds opacity without another full multicolor band.
+            tint = max(inks, key=lambda value: sum(bytes.fromhex(value[1:])))
+            core = base.offset(-1.45, quality=32).simplify(0.04)
+            core = C(
+                [
+                    ring
+                    for part in core.decompose()
+                    if part.area() > 3
+                    for ring in part.to_polygons()
+                ]
+            )
+            if tint == paint.lower() or core.is_empty():
+                raise ValueError(
+                    "The undercoat needs a light face color and a wider backing."
+                )
+            insert = M.extrude(core, 0.4).translate((0, 0, thickness - 0.4))
+            result.layers[0] -= insert
+            result.layers.append(insert)
+            result.steps.append(
+                {
+                    "from_mm": round(thickness - 0.4, 3),
+                    "to_mm": thickness,
+                    "color": tint,
+                    "internal": True,
+                }
+            )
+        result.contours = vector
         result.inlay = True
         return result
     for i, (region, tint) in enumerate(profiles):
@@ -324,6 +404,10 @@ def defaults(source, kind="keychain"):
         "puff": 38,
         "useSurface": True,
         "softEdges": False,
+        "useContours": True,
+        "balance": bool(source and source.get("balance")),
+        "undercoat": bool(source and source.get("undercoat")),
+        "fineWalls": bool(source and source.get("fineWalls")),
         "inlay": bool(source and source.get("inlay")),
         "emboss": 1.2,
         "resin": "#e9ac6a",

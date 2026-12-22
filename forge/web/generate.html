@@ -105,6 +105,10 @@
           <label data-for="keychain magnet badge necklace" class="check"
             ><input id="inlay" type="checkbox" />Flat color inlay</label
           >
+          <label data-for="keychain" class="check"
+            ><input type="checkbox" id="balance" />Balance loop over
+            center</label
+          >
           <label id="surfaceChoice" data-for="figure" class="check"
             ><input id="useSurface" type="checkbox" />Use paired 3D model</label
           >
@@ -193,6 +197,26 @@
           <details id="tuning">
             <summary>Source & detail</summary>
             <label class="check"
+              ><input id="useContours" type="checkbox" />Use vector
+              outlines</label
+            >
+            <label class="check"
+              ><input id="undercoat" type="checkbox" />Light undercoat · 0.4
+              mm</label
+            >
+            <p id="coatNote">
+              Buries the lightest face color under the artwork. Adds filament
+              changes.
+            </p>
+            <label class="check"
+              ><input id="fineWalls" type="checkbox" />Fine walls for AMS
+              export</label
+            >
+            <p id="wallNote">
+              Use Arachne walls and limit top surfaces to 40 mm/s, outer walls
+              to 45 mm/s and gap fill to 50 mm/s.
+            </p>
+            <label class="check"
               ><input id="softEdges" type="checkbox" />Smooth color
               outlines</label
             >
@@ -277,7 +301,7 @@
     </main>
     <footer>
       <span>Local studio &nbsp; · &nbsp; Drag to rotate</span
-      ><span>OPENFORGE &nbsp; 0.5.0 &nbsp; / &nbsp; 05A</span>
+      ><span>OPENFORGE &nbsp; 0.6.0 &nbsp; / &nbsp; 06A</span>
     </footer>
   </body>
 </html>

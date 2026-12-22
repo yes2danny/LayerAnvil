@@ -2,7 +2,7 @@
 
 Turn a drawing, logo or 3D model into a collection of printable objects. Type a short request, adjust the design in a live 3D preview and export the files for your slicer. The studio runs locally without an account, cloud service or trained model.
 
-[Download OpenForge 0.5.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.5.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
+[Download OpenForge 0.6.0 for Windows x64](https://github.com/yes2danny/OpenForge/releases/download/v0.6.0/OpenForge-Windows-x64.zip) · [Example print kits](https://github.com/yes2danny/OpenForge/releases/tag/v0.4.0)
 
 Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open while using the studio. The portable build is unsigned and includes its own Python runtime. See [Run from source](#run-from-source) for other platforms.
 
@@ -25,6 +25,14 @@ Extract the full Windows ZIP and run **OpenForge.exe**. Keep the console open wh
 | Standee and figure | An upright relief on a foot or a volumetric model. Check base contact, balance and supports. |
 
 **Flat color inlays.** Try **65 mm flat Sprout keychain** or enable **Flat color inlay** on a keychain, badge, magnet or necklace. The colors share a flush face on a continuous backing. Change the numbered swatches to match your available filaments. Try **Smooth color outlines** under **Source & detail** for small stair steps. Inspect the final strokes at nozzle scale. The default 0.6 mm face spans three 0.2 mm layers. Use **3MF** or the aligned parts in the kit for color. The single STL is the outer shape. Height changes alone cannot color an inlay.
+
+**Keychain finish.** Select **Balance loop over center** or ask for **65 mm balanced flat Sprout keychain**. The loop follows the area centroid of the silhouette before adding the tab or a name. The calculation assumes uniform density. Actual tilt depends on the ring, infill, lettering and filament. Clear the checkbox for a tab on the outermost point.
+
+Under **Source & detail**, flat inlays support these optional controls.
+
+- **Use vector outlines** appears for artwork with pre-separated contours. This keeps clean curves and a fixed palette. Turn it off to resample the image and change the number of colors. For source authors, the optional `contours` field on an artwork source contains `extent` (longest side), `outline` (closed polygon rings), `edge` (hex color) and `fills` (one to five disjoint regions, each with `color` and `rings`). Use Y-up XY points, counterclockwise outlines and clockwise holes. See [the example and checks](tests/test_contours.py). Normal image imports still use pixels.
+- **Light undercoat** adds a hidden 0.4 mm layer of the lightest available color inside the backing of a keychain, badge or necklace. It aims to reduce the effect of a dark base on bright colors. Check the material boundaries and added filament changes in the slicer. Physical opacity depends on filament and settings.
+- **Fine walls for AMS export** selects Arachne walls and caps top, outer wall and gap fill speeds at 40, 45 and 50 mm/s respectively in compatible profiles. Slower existing values are preserved. Inspect the sliced toolpaths and check purge volumes for your specific materials.
 
 **Raised color bands.** Turn off **Flat color inlay** for a backing plus nested layers of colored detail. Open `layered.3mf` as an assembly or import the files under `colors/` together as parts of one object, keeping the original coordinates. Assign the filaments in your slicer. For manual changes, use the regular one-piece model and follow the height table in `PRINT.txt`. Its layer numbers assume 0.20 mm including the first layer. Other products show preview colors only.
 

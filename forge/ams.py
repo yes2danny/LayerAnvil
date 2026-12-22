@@ -34,6 +34,18 @@ def bambu(p, report, files):
         or config.get("printable_area") != ["0x0", "256x0", "256x256", "0x256"]
     ):
         raise ValueError("Choose a four-PLA profile with a 256 mm square plate.")
+    if p.get("fineWalls") and p.get("inlay"):
+        # Preserve user profile overrides below these limits, including any
+        # slower nozzle/material variants. Purge and filament tuning stay local.
+        config["wall_generator"] = "arachne"
+        for key, limit in (
+            ("gap_infill_speed", 50),
+            ("top_surface_speed", 40),
+            ("outer_wall_speed", 45),
+        ):
+            values = config.get(key)
+            if isinstance(values, list):
+                config[key] = [str(limit) if float(v) > limit else v for v in values]
     config["filament_colour"][: len(unique)] = unique
     config["filament_multi_colour"] = config["filament_colour"]
     name = "OpenForge " + p["product"]
