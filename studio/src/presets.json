@@ -1,0 +1,1475 @@
+{
+  "stock": {
+    "Sprout": {
+      "kind": "builder",
+      "version": 1,
+      "settings": {
+        "items": [
+          {
+            "name": "Plinth",
+            "shape": "cylinder",
+            "size": [
+              44,
+              37,
+              3.6
+            ],
+            "pos": [
+              0,
+              0,
+              1.8
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Body",
+            "shape": "sphere",
+            "size": [
+              34,
+              29,
+              33
+            ],
+            "pos": [
+              0,
+              1,
+              18
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Belly",
+            "shape": "sphere",
+            "size": [
+              23,
+              10,
+              22
+            ],
+            "pos": [
+              0,
+              -9,
+              16
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Head",
+            "shape": "sphere",
+            "size": [
+              43,
+              34,
+              34
+            ],
+            "pos": [
+              0,
+              -1,
+              39
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              -10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              -14,
+              -6,
+              19
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              20,
+              23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left ear",
+            "shape": "sphere",
+            "size": [
+              16,
+              11,
+              16
+            ],
+            "pos": [
+              -15,
+              1,
+              50
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left inner ear",
+            "shape": "sphere",
+            "size": [
+              10,
+              5,
+              10
+            ],
+            "pos": [
+              -15,
+              -2.8,
+              51
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left eye",
+            "shape": "sphere",
+            "size": [
+              6.6,
+              4,
+              8.5
+            ],
+            "pos": [
+              -8,
+              -16.35,
+              41
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              -16
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left glint",
+            "shape": "sphere",
+            "size": [
+              2.25,
+              1.65,
+              2.4
+            ],
+            "pos": [
+              -8.65,
+              -18.0,
+              42.4
+            ],
+            "color": "#ffffff",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              -12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              8,
+              -24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              14,
+              -6,
+              19
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              20,
+              -23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right ear",
+            "shape": "sphere",
+            "size": [
+              16,
+              11,
+              16
+            ],
+            "pos": [
+              15,
+              1,
+              50
+            ],
+            "color": "#40aa8f",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right inner ear",
+            "shape": "sphere",
+            "size": [
+              10,
+              5,
+              10
+            ],
+            "pos": [
+              15,
+              -2.8,
+              51
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right eye",
+            "shape": "sphere",
+            "size": [
+              6.6,
+              4,
+              8.5
+            ],
+            "pos": [
+              8,
+              -16.35,
+              41
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              16
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right glint",
+            "shape": "sphere",
+            "size": [
+              2.25,
+              1.65,
+              2.4
+            ],
+            "pos": [
+              7.35,
+              -18.0,
+              42.4
+            ],
+            "color": "#ffffff",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              -8,
+              24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Nose",
+            "shape": "sphere",
+            "size": [
+              4,
+              2.7,
+              2.5
+            ],
+            "pos": [
+              0,
+              -17.9,
+              38
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Smile",
+            "shape": "sphere",
+            "size": [
+              4.3,
+              1.7,
+              1.45
+            ],
+            "pos": [
+              -1.6,
+              -17.55,
+              35.2
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              -16,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Smile",
+            "shape": "sphere",
+            "size": [
+              4.3,
+              1.7,
+              1.45
+            ],
+            "pos": [
+              1.6,
+              -17.55,
+              35.2
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              16,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Stem",
+            "shape": "sphere",
+            "size": [
+              3.8,
+              4,
+              9
+            ],
+            "pos": [
+              0,
+              1,
+              57
+            ],
+            "color": "#297761",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Leaf",
+            "shape": "sphere",
+            "size": [
+              13,
+              6.8,
+              5.6
+            ],
+            "pos": [
+              -4.6,
+              1,
+              61
+            ],
+            "color": "#82c84c",
+            "rotation": [
+              0,
+              27,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Leaf",
+            "shape": "sphere",
+            "size": [
+              13,
+              6.8,
+              5.6
+            ],
+            "pos": [
+              4.6,
+              1,
+              61
+            ],
+            "color": "#82c84c",
+            "rotation": [
+              0,
+              -27,
+              0
+            ],
+            "cut": false
+          }
+        ]
+      }
+    },
+    "Pebble": {
+      "kind": "builder",
+      "version": 1,
+      "settings": {
+        "items": [
+          {
+            "name": "Plinth",
+            "shape": "cylinder",
+            "size": [
+              44,
+              37,
+              3.6
+            ],
+            "pos": [
+              0,
+              0,
+              1.8
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Body",
+            "shape": "sphere",
+            "size": [
+              34,
+              29,
+              33
+            ],
+            "pos": [
+              0,
+              1,
+              18
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Belly",
+            "shape": "sphere",
+            "size": [
+              23,
+              10,
+              22
+            ],
+            "pos": [
+              0,
+              -9,
+              16
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Head",
+            "shape": "sphere",
+            "size": [
+              43,
+              34,
+              34
+            ],
+            "pos": [
+              0,
+              -1,
+              39
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              -10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              -14,
+              -6,
+              19
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              20,
+              23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left ear",
+            "shape": "sphere",
+            "size": [
+              11,
+              14,
+              27
+            ],
+            "pos": [
+              -20,
+              -0.5,
+              37
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              8,
+              12,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left eyelid",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.4,
+              1.6
+            ],
+            "pos": [
+              -8,
+              -16.6,
+              40
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              -9,
+              -14
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              -12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              8,
+              -24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              14,
+              -6,
+              19
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              20,
+              -23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right ear",
+            "shape": "sphere",
+            "size": [
+              11,
+              14,
+              27
+            ],
+            "pos": [
+              20,
+              -0.5,
+              37
+            ],
+            "color": "#9968cc",
+            "rotation": [
+              8,
+              -12,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right eyelid",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.4,
+              1.6
+            ],
+            "pos": [
+              8,
+              -16.6,
+              40
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              9,
+              14
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              -8,
+              24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Nose",
+            "shape": "sphere",
+            "size": [
+              4,
+              2.7,
+              2.5
+            ],
+            "pos": [
+              0,
+              -17.9,
+              38
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Smile",
+            "shape": "sphere",
+            "size": [
+              4.3,
+              1.7,
+              1.45
+            ],
+            "pos": [
+              -1.6,
+              -17.55,
+              35.2
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              -16,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Smile",
+            "shape": "sphere",
+            "size": [
+              4.3,
+              1.7,
+              1.45
+            ],
+            "pos": [
+              1.6,
+              -17.55,
+              35.2
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              16,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Tuft",
+            "shape": "sphere",
+            "size": [
+              6,
+              6,
+              11
+            ],
+            "pos": [
+              -4,
+              0,
+              54.4
+            ],
+            "color": "#f39744",
+            "rotation": [
+              0,
+              -22,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Tuft",
+            "shape": "sphere",
+            "size": [
+              6,
+              6,
+              11
+            ],
+            "pos": [
+              0,
+              0,
+              56.0
+            ],
+            "color": "#f39744",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Tuft",
+            "shape": "sphere",
+            "size": [
+              6,
+              6,
+              11
+            ],
+            "pos": [
+              4,
+              0,
+              54.4
+            ],
+            "color": "#f39744",
+            "rotation": [
+              0,
+              22,
+              0
+            ],
+            "cut": false
+          }
+        ]
+      }
+    },
+    "Echo": {
+      "kind": "builder",
+      "version": 1,
+      "settings": {
+        "items": [
+          {
+            "name": "Plinth",
+            "shape": "cylinder",
+            "size": [
+              44,
+              37,
+              3.6
+            ],
+            "pos": [
+              0,
+              0,
+              1.8
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Body",
+            "shape": "sphere",
+            "size": [
+              34,
+              29,
+              33
+            ],
+            "pos": [
+              0,
+              1,
+              18
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Belly",
+            "shape": "sphere",
+            "size": [
+              23,
+              10,
+              22
+            ],
+            "pos": [
+              0,
+              -9,
+              16
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Head",
+            "shape": "sphere",
+            "size": [
+              43,
+              34,
+              34
+            ],
+            "pos": [
+              0,
+              -1,
+              39
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              -10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              -14,
+              -6,
+              19
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              20,
+              23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left ear",
+            "shape": "sphere",
+            "size": [
+              11,
+              8,
+              24
+            ],
+            "pos": [
+              -13,
+              1,
+              55
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              0,
+              -23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left inner ear",
+            "shape": "sphere",
+            "size": [
+              6,
+              4.5,
+              16
+            ],
+            "pos": [
+              -14,
+              -1.2,
+              56
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              -23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left eye",
+            "shape": "sphere",
+            "size": [
+              6.6,
+              4,
+              8.5
+            ],
+            "pos": [
+              -8,
+              -16.35,
+              41
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              -16
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left glint",
+            "shape": "sphere",
+            "size": [
+              2.25,
+              1.65,
+              2.4
+            ],
+            "pos": [
+              -8.65,
+              -18.0,
+              42.4
+            ],
+            "color": "#ffffff",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Left cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              -12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              8,
+              -24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right foot",
+            "shape": "sphere",
+            "size": [
+              14,
+              17,
+              9
+            ],
+            "pos": [
+              10,
+              -8,
+              6
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right paw",
+            "shape": "sphere",
+            "size": [
+              10,
+              11,
+              17
+            ],
+            "pos": [
+              14,
+              -6,
+              19
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              20,
+              -23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right ear",
+            "shape": "sphere",
+            "size": [
+              11,
+              8,
+              24
+            ],
+            "pos": [
+              13,
+              1,
+              55
+            ],
+            "color": "#629fd6",
+            "rotation": [
+              0,
+              23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right inner ear",
+            "shape": "sphere",
+            "size": [
+              6,
+              4.5,
+              16
+            ],
+            "pos": [
+              14,
+              -1.2,
+              56
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              23,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right eye",
+            "shape": "sphere",
+            "size": [
+              6.6,
+              4,
+              8.5
+            ],
+            "pos": [
+              8,
+              -16.35,
+              41
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              16
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right glint",
+            "shape": "sphere",
+            "size": [
+              2.25,
+              1.65,
+              2.4
+            ],
+            "pos": [
+              7.35,
+              -18.0,
+              42.4
+            ],
+            "color": "#ffffff",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Right cheek",
+            "shape": "sphere",
+            "size": [
+              6,
+              2.7,
+              3.4
+            ],
+            "pos": [
+              12,
+              -14.45,
+              35.6
+            ],
+            "color": "#ed6954",
+            "rotation": [
+              0,
+              -8,
+              24
+            ],
+            "cut": false
+          },
+          {
+            "name": "Nose",
+            "shape": "sphere",
+            "size": [
+              4,
+              2.7,
+              2.5
+            ],
+            "pos": [
+              0,
+              -17.9,
+              38
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Mouth",
+            "shape": "sphere",
+            "size": [
+              3.6,
+              2.2,
+              4
+            ],
+            "pos": [
+              0,
+              -17.3,
+              34
+            ],
+            "color": "#243242",
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Horn",
+            "shape": "cone",
+            "size": [
+              10,
+              10,
+              16
+            ],
+            "pos": [
+              0,
+              -2,
+              60
+            ],
+            "color": "#ffeba9",
+            "rotation": [
+              5,
+              0,
+              0
+            ],
+            "cut": false
+          }
+        ]
+      }
+    },
+    "Star": {
+      "kind": "builder",
+      "version": 1,
+      "settings": {
+        "items": [
+          {
+            "name": "Star",
+            "shape": "star",
+            "size": [
+              50,
+              50,
+              6
+            ],
+            "pos": [
+              0,
+              0,
+              25
+            ],
+            "color": "#ffa733",
+            "rotation": [
+              90,
+              0,
+              0
+            ],
+            "cut": false
+          },
+          {
+            "name": "Center",
+            "shape": "cylinder",
+            "size": [
+              16,
+              16,
+              3
+            ],
+            "pos": [
+              0,
+              -3,
+              24
+            ],
+            "color": "#fff3bc",
+            "rotation": [
+              90,
+              0,
+              0
+            ],
+            "cut": false
+          }
+        ]
+      }
+    }
+  },
+  "defaults": {
+    "source": null,
+    "product": "keychain",
+    "size": 65,
+    "angle": 0,
+    "tilt": 0,
+    "puff": 38,
+    "useSurface": true,
+    "softEdges": false,
+    "useContours": true,
+    "balance": false,
+    "undercoat": false,
+    "fineWalls": false,
+    "inlay": false,
+    "emboss": 1.2,
+    "resin": "#e9ac6a",
+    "colors": 4,
+    "smooth": 0.25,
+    "background": "auto",
+    "tolerance": 35,
+    "rim": 2,
+    "thickness": 4,
+    "layer": 0.6,
+    "border": "auto",
+    "paints": [],
+    "label": "",
+    "hole": 5,
+    "mount": 0,
+    "magnet": 8,
+    "depth": 2,
+    "trimBase": true
+  }
+}
